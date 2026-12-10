@@ -23,6 +23,12 @@ The project owner reports that the v0.1.0 preview was successfully deployed usin
 
 The Cloudflare dashboard settings and successful production deployment are owner-reported. The Node.js pin and build scripts were checked against the repository. Independent verification of the dashboard, deployment logs, deployed commit and browser behaviour at the production URL remains pending.
 
+## Browser bundle and third-party notices
+
+The [Vite configuration](../vite.config.ts) disables the modulepreload polyfill because the app ships a single JavaScript entry bundle with static imports and no lazy-loaded chunks. Reconsider this setting if dynamic imports, code splitting or browser support requirements change.
+
+The [historical third-party notices](../public/third-party-notices.txt) cover the helper distributed in the v0.1.0 browser bundle. Vite copies the notice to `/third-party-notices.txt` for publication with the next deployment. Copies of the older bundle that remain available for distribution need to carry the applicable notices.
+
 ## How changes reach production
 
 1. Open a pull request targeting `main` and verify that GitHub Actions CI passes before merging.
