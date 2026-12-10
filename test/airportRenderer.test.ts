@@ -39,9 +39,11 @@ test('draws the configured route and places the aircraft from each immutable sna
   };
   const initial = createSimulation(syntheticAirport.simulation);
   const taxiing = advanceSimulation(initial, 100);
+  const beforeJunction = advanceSimulation(initial, 219);
+  const atJunction = advanceSimulation(initial, 220);
   const turning = advanceSimulation(initial, 230);
   const arrived = advanceSimulation(initial, 600);
-  const frames = [initial, taxiing, turning, arrived, initial];
+  const frames = [initial, taxiing, beforeJunction, atJunction, turning, arrived, initial];
   const before = structuredClone(frames);
 
   for (const snapshot of frames) {
@@ -56,12 +58,18 @@ test('draws the configured route and places the aircraft from each immutable sna
   expect(context.fillRect).toHaveBeenCalledWith(
     expect.closeTo(523.2), expect.closeTo(313.44), expect.closeTo(86.4), expect.closeTo(77.76),
   );
-  const expectedPositions = [[566.4, 352.32], [566.4, 244.32], [555.6, 114.72], [156, 114.72], [566.4, 352.32]];
+  const expectedPositions = [
+    [566.4, 352.32], [566.4, 244.32], [566.4, 115.8], [566.4, 114.72],
+    [555.6, 114.72], [156, 114.72], [566.4, 352.32],
+  ];
   expect(context.translate).toHaveBeenCalledTimes(frames.length);
   for (const [index, [x, y]] of expectedPositions.entries()) {
     expect(context.translate).toHaveBeenNthCalledWith(index + 1, expect.closeTo(x), expect.closeTo(y));
   }
-  expect(context.rotate.mock.calls).toEqual([[-Math.PI / 2], [-Math.PI / 2], [Math.PI], [Math.PI], [-Math.PI / 2]]);
+  // The heading changes to the runway segment on the exact junction tick.
+  expect(context.rotate.mock.calls).toEqual([
+    [-Math.PI / 2], [-Math.PI / 2], [-Math.PI / 2], [Math.PI], [Math.PI], [Math.PI], [-Math.PI / 2],
+  ]);
   expect(context.moveTo).toHaveBeenCalledWith(expect.closeTo(566.4), expect.closeTo(352.32));
   expect(context.lineTo).toHaveBeenCalledWith(expect.closeTo(566.4), expect.closeTo(114.72));
   expect(context.lineTo).toHaveBeenCalledWith(expect.closeTo(156), expect.closeTo(114.72));

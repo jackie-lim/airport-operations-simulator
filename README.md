@@ -4,7 +4,7 @@ This project lays the groundwork for an interactive 2D airport operations simula
 
 ## Project Status
 
-The browser draws a synthetic airport and one aircraft at its stand using Canvas 2D. The headless engine can advance the aircraft along a predefined route in fixed simulation ticks. The renderer accepts snapshots at any tick. The browser displays tick zero on load, with playback and controls planned for later tasks.
+The browser displays a synthetic airport in Canvas 2D and plays back the movement of one aircraft along a predefined route. Browser playback and headless execution use the same fixed time-step engine.
 
 ## Technology Stack
 
@@ -26,7 +26,9 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite to see the airport layout and the aircraft at its stand. Use a browser with Canvas 2D support.
+Open the URL printed by Vite. The simulator opens **Ready** at `0.0 s` with the aircraft at its stand. **Start / resume** runs the simulation at one simulated second per real second. **Pause** freezes the clock and aircraft after processing any ticks already due. **Reset** stops playback and returns the aircraft and clock to their initial values. At `60.0 s` the aircraft reaches its destination. Its status changes to **Arrived** and the clock continues until paused or reset.
+
+Canvas 2D is required for the airport view. If the context is unavailable, the browser displays a message and the controls and readouts still work.
 
 ## Development Commands
 
@@ -41,6 +43,18 @@ Open the URL printed by Vite to see the airport layout and the aircraft at its s
 | `npm run check` | Run type checking, tests, and the production build. |
 
 Run `npm run check` before submitting changes. The simulation tests execute headlessly in Vitest's Node environment. Verify Canvas 2D rendering in a browser when changing the application entry point or canvas.
+
+## Playback and Command Ordering
+
+`src/playback/controller.ts` accepts timestamps in milliseconds and exposes the current engine snapshot and playback status. It has no browser dependencies. `src/playback/animationLoop.ts` manages one pending frame request through a scheduler supplied by `src/main.ts`. The browser uses `requestAnimationFrame` to schedule callbacks and samples the same monotonic `performance.now()` clock inside both frame callbacks and button handlers. A command's timestamp is when its handler runs. The browser redraws from the latest snapshot when the tick or playback status changes.
+
+Playback uses the total time from completed running intervals plus the time since the current interval began. It divides that total by the configured step and rounds down to find the latest complete tick. The controller passes all ticks due to `advanceSimulation` in one batch. The integer engine tick is authoritative, and the elapsed readout is the tick multiplied by the 100 ms step. The view updates in 0.1-second increments, with no interpolation between ticks.
+
+This task adopts the recommended playback and ordering policies. At each command boundary the controller first processes all complete ticks due while running, then applies the command. Commands with equal timestamps are applied synchronously in received order. For example, pause followed by start at the same timestamp leaves playback running. The reverse order leaves it paused. Repeated start keeps the current running interval, repeated pause keeps the saved running time, and repeated reset restores the same ready state. The controller preserves the fractional remainder on pause, excludes the paused interval on resume, and clears the remainder on reset. Pending frames are cancelled when playback stops, and callbacks from an earlier run are ignored even if playback has restarted.
+
+Identical initial conditions and timestamped commands produce identical results at the same ticks. Measuring the current running interval from its start means different frame partitions do not accumulate separate rounding errors. Browser timestamp resolution and JavaScript floating-point arithmetic across running intervals can affect events very close to a tick boundary. Node tests verify specific fractional boundaries and pauses using controlled timestamps.
+
+Browsers may throttle or suspend animation frames in background tabs. On the next frame or command, playback catches up in a batch using all running time reported by the monotonic clock. A delayed frame can therefore jump ahead visually, including past arrival. Backgrounding the tab does not automatically pause playback. Clock behaviour during device sleep can vary by browser and platform.
 
 ## Synthetic Airport and Rendering
 
