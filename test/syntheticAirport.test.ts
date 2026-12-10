@@ -20,6 +20,9 @@ test('follows the full synthetic route at 10 m/s and remains stationary after ar
 
     expect(Math.abs(x - expectedX), `x at tick ${tick}`).toBeLessThanOrEqual(positionToleranceMetres);
     expect(Math.abs(y - expectedY), `y at tick ${tick}`).toBeLessThanOrEqual(positionToleranceMetres);
+    expect(state.aircraft.routeProgressMetres).toBe(Math.min(600, tick));
+    expect(state.aircraft.headingRadians).toBe(tick < 220 ? -Math.PI / 2 : Math.PI);
+    expect(state.aircraft.groundSpeedMetresPerSecond).toBe(tick < 600 ? 10 : 0);
     expect(state.aircraft.nextWaypointIndex).toBe(tick < 220 ? 1 : tick < 600 ? 2 : null);
     expect(state.tick).toBe(tick);
     expect(getElapsedTimeMs(state)).toBe(tick * 100);

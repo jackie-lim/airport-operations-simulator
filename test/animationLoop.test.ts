@@ -133,5 +133,5 @@ test('replays simultaneous junction commands with the same results at different 
   expect(dense.arrived).toStrictEqual(sparse.arrived);
   expect(reverse.arrived).toStrictEqual(sparse.arrived);
   expect(sparse.arrived.tick).toBe(600);
-  expect(sparse.arrived.aircraft).toEqual({ position: { x: 100, y: 24 }, nextWaypointIndex: null });
+  expect(sparse.arrived.aircraft).toMatchObject({ position: { x: 100, y: 24 }, nextWaypointIndex: null });
 });

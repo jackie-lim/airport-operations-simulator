@@ -117,7 +117,13 @@ test('batches all ticks due across irregular and delayed frames', () => {
     expect(advance).toHaveBeenCalledExactlyOnceWith(beforeDelay, 218);
     expect(playback.snapshot.tick).toBe(220);
     expect(engine.getElapsedTimeMs(playback.snapshot)).toBe(22_000);
-    expect(playback.snapshot.aircraft).toEqual({ position: { x: 480, y: 24 }, nextWaypointIndex: 2 });
+    expect(playback.snapshot.aircraft).toMatchObject({
+      position: { x: 480, y: 24 },
+      headingRadians: Math.PI,
+      groundSpeedMetresPerSecond: 10,
+      routeProgressMetres: 220,
+      nextWaypointIndex: 2,
+    });
   } finally {
     advance.mockRestore();
   }
@@ -230,13 +236,19 @@ test('matches headless arrival and continues advancing time with the aircraft st
   playback.dispatch('start', 250);
   playback.update(60_249.5);
   expect(playback.snapshot.tick).toBe(599);
-  expect(playback.snapshot.aircraft).toEqual({ position: { x: 101, y: 24 }, nextWaypointIndex: 2 });
+  expect(playback.snapshot.aircraft).toMatchObject({ position: { x: 101, y: 24 }, nextWaypointIndex: 2 });
 
   playback.update(60_250);
   const arrived = playback.snapshot;
   expect(arrived.tick).toBe(600);
   expect(engine.getElapsedTimeMs(arrived)).toBe(60_000);
-  expect(arrived.aircraft).toEqual({ position: { x: 100, y: 24 }, nextWaypointIndex: null });
+  expect(arrived.aircraft).toMatchObject({
+    position: { x: 100, y: 24 },
+    headingRadians: Math.PI,
+    groundSpeedMetresPerSecond: 0,
+    routeProgressMetres: 600,
+    nextWaypointIndex: null,
+  });
   expect(arrived).toStrictEqual(engine.advanceSimulation(engine.createSimulation(simulation), 600));
 
   playback.update(65_250);

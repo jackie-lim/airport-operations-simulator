@@ -1,4 +1,4 @@
-import { measureWaypointDistances, moveAircraft } from './movement';
+import { createAircraft, measureWaypointDistances, moveAircraft } from './movement';
 import type { SimulationConfig, SimulationState } from './types';
 
 const DEFAULT_TIME_STEP_MS = 100;
@@ -30,10 +30,7 @@ export function createSimulation({
     return Object.freeze({ x, y });
   }));
   const waypointDistancesMetres = measureWaypointDistances(path);
-  const firstTargetIndex = waypointDistancesMetres.findIndex((distance) => distance > 0);
-  const aircraft = Object.freeze(firstTargetIndex === -1
-    ? { position: path[path.length - 1], nextWaypointIndex: null }
-    : { position: path[0], nextWaypointIndex: firstTargetIndex });
+  const aircraft = createAircraft(path, waypointDistancesMetres, speedMetresPerSecond);
 
   return Object.freeze({
     tick: 0,
@@ -53,7 +50,7 @@ export function advanceSimulation(state: SimulationState, tickCount = 1): Simula
   }
 
   const finalTick = state.tick + tickCount;
-  const { timeStepMs, speedMetresPerSecond, waypoints } = state.config;
+  const { timeStepMs, waypoints } = state.config;
   const elapsedMs = finalTick * timeStepMs;
   if (!Number.isSafeInteger(finalTick) || !Number.isFinite(elapsedMs)) {
     throw new RangeError('Requested simulation time is out of range.');
@@ -64,14 +61,10 @@ export function advanceSimulation(state: SimulationState, tickCount = 1): Simula
   }
 
   let aircraft = state.aircraft;
-  if (speedMetresPerSecond > 0 && aircraft.nextWaypointIndex !== null) {
-    // Constant speed and the absence of tick events make the final distance sufficient.
-    const unscaledDistance = elapsedMs * speedMetresPerSecond;
-    // Scale first on overflow and keep distance nondecreasing across the switch.
-    const distanceMetres = Number.isFinite(unscaledDistance)
-      ? unscaledDistance / 1_000
-      : Math.max(Number.MAX_VALUE / 1_000, elapsedMs * (speedMetresPerSecond / 1_000));
-    aircraft = moveAircraft(aircraft, waypoints, state.waypointDistancesMetres, distanceMetres);
+  // For now, zero speed permanently freezes aircraft state. Revisit this shortcut
+  // when a tick can change a stationary aircraft or trigger another event.
+  for (let tick = state.tick; tick < finalTick && aircraft.groundSpeedMetresPerSecond > 0; tick += 1) {
+    aircraft = moveAircraft(aircraft, waypoints, state.waypointDistancesMetres, timeStepMs);
   }
 
   return Object.freeze({ ...state, tick: finalTick, aircraft });

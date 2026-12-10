@@ -30,14 +30,21 @@ test('routes the aircraft from the stand through overlapping pavement to the run
   expect(contains(runway, finish)).toBe(true);
 });
 
-test('draws the configured route and places the aircraft from each immutable snapshot', () => {
+test.each([
+  { route: 'original route', repeatDestination: false },
+  { route: 'route with a repeated destination', repeatDestination: true },
+])('draws immutable snapshots on the $route', ({ repeatDestination }) => {
   const context = {
     canvas: { width: 960, height: 480 },
     save: vi.fn(), restore: vi.fn(), fillRect: vi.fn(), fill: vi.fn(),
     beginPath: vi.fn(), closePath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(),
     setLineDash: vi.fn(), stroke: vi.fn(), translate: vi.fn(), rotate: vi.fn(),
   };
-  const initial = createSimulation(syntheticAirport.simulation);
+  const { simulation } = syntheticAirport;
+  const waypoints = simulation.waypoints;
+  const initial = createSimulation(repeatDestination
+    ? { ...simulation, waypoints: [...waypoints, waypoints[waypoints.length - 1]] }
+    : simulation);
   const taxiing = advanceSimulation(initial, 100);
   const beforeJunction = advanceSimulation(initial, 219);
   const atJunction = advanceSimulation(initial, 220);

@@ -75,12 +75,9 @@ export function renderAirport(
   strokePath(waypoints, '#75e4fa', 4, [9, 6]);
 
   const position = worldToScreen(aircraft.position, transform);
-  const endIndex = aircraft.nextWaypointIndex ?? waypoints.length - 1;
-  const start = waypoints[Math.max(0, endIndex - 1)];
-  const end = waypoints[endIndex];
-  // The silhouette points along +x before rotation. At arrival use the final segment.
+  // The silhouette points along +x before rotation.
   context.translate(position.x, position.y);
-  context.rotate(Math.atan2(end.y - start.y, end.x - start.x));
+  context.rotate(aircraft.headingRadians);
   context.setLineDash([]);
   context.beginPath();
   context.moveTo(18, 0);

@@ -19,49 +19,92 @@ export function measureWaypointDistances(waypoints: readonly Point[]): readonly 
   return Object.freeze(distances);
 }
 
-/**
- * Moves forward to an absolute cumulative distance from the path start.
- * Waypoint distances must correspond to this path, and the aircraft cursor
- * must match prior progress on it. The requested distance must not go backward.
- * createSimulation supplies validated, immutable waypoints. Returned positions
- * may reuse those waypoint references.
- */
+function getHeadingRadians(start: Point, end: Point): number {
+  return Math.atan2(end.y - start.y, end.x - start.x);
+}
+
+export function createAircraft(
+  waypoints: readonly Point[],
+  waypointDistancesMetres: readonly number[],
+  speedMetresPerSecond: number,
+): AircraftState {
+  const firstTargetIndex = waypointDistancesMetres.findIndex((distance) => distance > 0);
+  const hasRouteToTravel = firstTargetIndex !== -1;
+  return Object.freeze({
+    id: 'aircraft-1',
+    position: hasRouteToTravel ? waypoints[0] : waypoints[waypoints.length - 1],
+    headingRadians: hasRouteToTravel
+      ? getHeadingRadians(waypoints[firstTargetIndex - 1], waypoints[firstTargetIndex])
+      : 0,
+    groundSpeedMetresPerSecond: hasRouteToTravel && speedMetresPerSecond > 0 ? speedMetresPerSecond : 0,
+    routeProgressMetres: 0,
+    nextWaypointIndex: hasRouteToTravel ? firstTargetIndex : null,
+  });
+}
+
+// Advance one fixed tick on the validated, immutable waypoint route.
 export function moveAircraft(
   aircraft: AircraftState,
   waypoints: readonly Point[],
   waypointDistancesMetres: readonly number[],
-  distanceMetres: number,
+  timeStepMs: number,
 ): AircraftState {
   let nextWaypointIndex = aircraft.nextWaypointIndex;
   if (nextWaypointIndex === null) {
     return aircraft;
   }
 
-  // One advance can reach several waypoints, including coincident ones.
-  while (
-    nextWaypointIndex < waypoints.length &&
-    distanceMetres >= waypointDistancesMetres[nextWaypointIndex]
-  ) {
-    nextWaypointIndex += 1;
+  const { groundSpeedMetresPerSecond } = aircraft;
+  const unscaledDistance = timeStepMs * groundSpeedMetresPerSecond;
+  // Multiplying before conversion protects tiny time steps. Scale the speed
+  // first if the intermediate product overflows.
+  const tickDistanceMetres = Number.isFinite(unscaledDistance)
+    ? unscaledDistance / 1_000
+    : timeStepMs * (groundSpeedMetresPerSecond / 1_000);
+  const finalIndex = waypoints.length - 1;
+  const routeLengthMetres = waypointDistancesMetres[finalIndex];
+  const routeProgressMetres = Math.min(aircraft.routeProgressMetres + tickDistanceMetres, routeLengthMetres);
+  if (routeProgressMetres === aircraft.routeProgressMetres) {
+    return aircraft;
   }
 
-  if (nextWaypointIndex === waypoints.length) {
-    return Object.freeze({ position: waypoints[nextWaypointIndex - 1], nextWaypointIndex: null });
+  if (routeProgressMetres === routeLengthMetres) {
+    let lastSegmentEndIndex = finalIndex;
+    while (waypointDistancesMetres[lastSegmentEndIndex - 1] === routeLengthMetres) {
+      lastSegmentEndIndex -= 1;
+    }
+
+    return Object.freeze({
+      ...aircraft,
+      position: waypoints[finalIndex],
+      headingRadians: getHeadingRadians(waypoints[lastSegmentEndIndex - 1], waypoints[lastSegmentEndIndex]),
+      groundSpeedMetresPerSecond: 0,
+      routeProgressMetres,
+      nextWaypointIndex: null,
+    });
+  }
+
+  // One tick can reach several waypoints, including coincident ones. At an
+  // exact boundary the cursor selects the outgoing non-zero segment.
+  while (routeProgressMetres >= waypointDistancesMetres[nextWaypointIndex]) {
+    nextWaypointIndex += 1;
   }
 
   const start = waypoints[nextWaypointIndex - 1];
   const end = waypoints[nextWaypointIndex];
-  const startDistance = waypointDistancesMetres[nextWaypointIndex - 1];
-  if (distanceMetres === startDistance) {
-    return Object.freeze({ position: start, nextWaypointIndex });
-  }
-
-  const segmentLength = waypointDistancesMetres[nextWaypointIndex] - startDistance;
-  const fraction = (distanceMetres - startDistance) / segmentLength;
-  const position = Object.freeze({
+  const startProgress = waypointDistancesMetres[nextWaypointIndex - 1];
+  const segmentLength = waypointDistancesMetres[nextWaypointIndex] - startProgress;
+  const fraction = (routeProgressMetres - startProgress) / segmentLength;
+  const position = routeProgressMetres === startProgress ? start : Object.freeze({
     x: start.x + (end.x - start.x) * fraction,
     y: start.y + (end.y - start.y) * fraction,
   });
 
-  return Object.freeze({ position, nextWaypointIndex });
+  return Object.freeze({
+    ...aircraft,
+    position,
+    headingRadians: getHeadingRadians(start, end),
+    routeProgressMetres,
+    nextWaypointIndex,
+  });
 }

@@ -2,7 +2,7 @@
 
 **[Open the live simulator](https://airport-operations-simulator.pages.dev)**
 
-Airport Operations Simulator **v0.1.0** is an engineering preview of a synthetic airport. It demonstrates how a single aircraft follows a predefined route from its stand, along a taxiway, to a destination on the runway.
+The public **v0.1.0** release is an engineering preview of a synthetic airport. It demonstrates how a single aircraft follows a predefined route from its stand, along a taxiway, to a destination on the runway.
 
 - View the runway, taxiway, stand, aircraft and route in a browser-based Canvas 2D display.
 - Start, pause, resume and reset playback, with readouts for elapsed simulation time, playback state and aircraft status.
@@ -11,7 +11,9 @@ Airport Operations Simulator **v0.1.0** is an engineering preview of a synthetic
 
 The airport geometry, constant 10 m/s speed and instantaneous turn are illustrative assumptions without aviation validation. The preview models one aircraft and omits acceleration, braking and realistic turning.
 
-Milestone acceptance remains open. AC01–AC15 are recorded as satisfied, and AC16 clean-checkout verification is deferred until the development environment is set up on Lantern. [v0.1 acceptance record](docs/v0.1-acceptance.md)
+The historical v0.1 acceptance record lists AC01–AC15 as satisfied and records that AC16 clean-checkout verification was deferred until development environment setup on Lantern. [v0.1 acceptance record](docs/v0.1-acceptance.md)
+
+The current v0.2A Increment 1 engine advances aircraft state sequentially while retaining the constant-speed scenario as a regression reference. Acceleration and progressive braking, connected straight and circular-arc route geometry, operational states, route-aware rendering interpolation, and the operational interface redesign remain outstanding for v0.2A acceptance.
 
 ## Technology Stack
 
@@ -58,7 +60,7 @@ If the browser cannot create a Canvas 2D context, the page displays a fallback m
 | `npm run test:watch` | Run Vitest in watch mode. |
 | `npm run check` | Run type checking, tests, and the production build. |
 
-Choose local checks according to the change’s regression risk and run `npm run check` for substantive application changes. The tests run in Vitest’s Node environment and include the shipped scenario, command ordering, frame scheduling, Canvas drawing calls and the missing-context fallback. The acceptance matrix maps each criterion to its evidence and gives the browser and clean-checkout verification procedures. [v0.1 acceptance record](docs/v0.1-acceptance.md)
+Choose local checks according to the change’s regression risk and run `npm run check` for substantive application changes. The tests run in Vitest’s Node environment and include sequential movement, exact snapshot equality across batch partitions, the shipped scenario, command ordering, frame scheduling, Canvas drawing calls and the missing-context fallback. The v0.1 acceptance matrix records the evidence for that release and gives the browser and clean-checkout verification procedures. [v0.1 acceptance record](docs/v0.1-acceptance.md)
 
 ## Architecture and Command Ordering
 
@@ -74,6 +76,8 @@ Identical initial conditions and timestamped commands produce identical results 
 
 Browsers may throttle or suspend animation frames in background tabs. On the next frame or command, playback catches up in a batch using all running time reported by the monotonic clock. A delayed frame can therefore jump ahead visually, including past arrival. Backgrounding the tab does not automatically pause playback. Clock behaviour during device sleep can vary by browser and platform.
 
+Catch-up runs synchronously and its cost grows with the number of active movement ticks due. The synthetic route has at most 600 moving ticks at the configured step. Longer routes or smaller steps can make a delayed frame or command expensive. Any future per-frame work limit would need to retain outstanding ticks and preserve the order of ticks and commands.
+
 ## Synthetic Airport and Rendering
 
 The layout uses metres, with the origin at the runway's upper-left corner. Positive `x` points right and positive `y` points down. These dimensions and movement settings are illustrative implementation assumptions without aviation validation.
@@ -86,7 +90,7 @@ The layout uses metres, with the origin at the runway's upper-left corner. Posit
 
 The taxiway overlaps the runway and stand. The route starts at the stand centre `(480, 244)`, follows the taxiway centreline to `(480, 24)`, then turns along the runway to `(100, 24)`. The aircraft travels at a constant 10 m/s with a 100 ms simulation time step and changes direction at the junction without a turn radius.
 
-The scenario supplies the pavement geometry and the configuration passed to `createSimulation`. The renderer draws the route from the snapshot's waypoints and positions the aircraft using `snapshot.aircraft.position`. It orients the silhouette along the active route segment, or along the final segment once the aircraft has arrived. Drawing leaves the snapshot and simulation clock untouched.
+The scenario supplies the pavement geometry and the configuration passed to `createSimulation`. The renderer draws the route from the snapshot's waypoints and places and rotates the aircraft using its stored position and heading. Drawing leaves the snapshot and simulation clock untouched.
 
 The renderer fits the pavement bounds inside the canvas with at least 48 canvas pixels of padding at the configured canvas size. It takes the smaller ratio of available pixels to world extent across the two axes, giving one scale in pixels per metre. It centres the scaled bounds by applying separate horizontal and vertical offsets. Each screen coordinate is its world coordinate multiplied by the scale plus its axis offset. Both coordinate systems increase downwards on the vertical axis. The aircraft silhouette uses fixed canvas-pixel dimensions for visibility.
 
@@ -105,22 +109,27 @@ const atJunction = advanceSimulation(initial, 220);
 const arrived = advanceSimulation(atJunction, 380);
 getElapsedTimeMs(atJunction); // 22000
 atJunction.aircraft.position; // { x: 480, y: 24 }
+atJunction.aircraft.headingRadians; // Math.PI (west)
 getElapsedTimeMs(arrived); // 60000
 arrived.aircraft.position; // { x: 100, y: 24 }
+arrived.aircraft.groundSpeedMetresPerSecond; // 0
+arrived.aircraft.routeProgressMetres; // 600
 arrived.aircraft.nextWaypointIndex; // null (arrived)
 ```
 
-The integer tick is the authoritative clock. `advanceSimulation` advances one tick by default or a requested number of ticks synchronously. It returns a frozen snapshot and preserves previous states. Call `createSimulation` again with the same configuration to restart. Time continues advancing after arrival.
+The integer tick is the authoritative clock. `advanceSimulation` advances one tick by default or a requested number of ticks synchronously. It returns a frozen snapshot and preserves previous states. A request for zero ticks returns the same snapshot. Call `createSimulation` again with the same configuration to restart.
 
-Positions use metres, and speed is constant in metres per second. The engine measures cumulative path distances at initialisation. Each advance computes movement from the final tick's elapsed time, scans forward through the waypoints reached, and interpolates along the active segment. Constant speed and the absence of per-tick events make this equivalent to advancing individual ticks. Revisit direct advancement if the model introduces variable speeds or events that depend on intermediate ticks.
+The frozen aircraft state carries a stable `id` across ticks and resets, its world position in metres, its heading, its current ground speed in metres per second, its cumulative route progress in metres, and its next-waypoint cursor. The frozen configuration owns the aircraft's assigned route and sets its starting speed. The aircraft state supplies the speed and progress for the next movement transition. A zero-speed aircraft stays at the start of a non-degenerate route, and arriving sets the speed to zero and clears the cursor.
 
-The engine normally multiplies elapsed milliseconds by speed before dividing by 1,000. This avoids rounding the elapsed time to seconds before multiplication. If the unscaled product overflows, the engine scales the speed first and keeps movement distance nondecreasing across that switch. Waypoint crossing compares the computed distances directly, with zero added tolerance. On arrival the engine uses the exact final waypoint coordinates. The full-scenario and diagonal analytical tests use an absolute tolerance of `1e-9` metres per coordinate.
+Heading is a signed angle in radians from `Math.atan2`, measured clockwise from positive `x` in the world where positive `y` points down. It follows the first non-zero segment at the start and the outgoing non-zero segment at an exact intermediate waypoint. At arrival it follows the final non-zero segment. A route of zero total length starts at its destination with heading zero.
 
-Floating-point rounding can still shift the tick at which a mathematical crossing is detected. At extreme scales, a very small movement distance can round to zero, and short segments after a large cumulative distance can lose precision.
+The engine measures cumulative waypoint distances at initialisation. Each moving tick adds one fixed-step displacement to the preceding aircraft state's progress, scans through any reached waypoints, and determines position from progress along the selected straight segment. A batch runs the same transition in the same order as individual ticks. Once the aircraft has arrived, or if it starts at zero speed, only the clock advances. This shortcut remains equivalent to individual ticks while a zero-speed aircraft is permanently stationary and there are no intermediate events. Future acceleration from rest or events at specific ticks would require revisiting the shortcut.
 
-Configure `timeStepMs` through the engine or scenario configuration. It defaults to 100 ms and accepts finite positive values, including fractional milliseconds. The browser exposes playback controls and uses the configured scenario step. Speed must be finite and non-negative. A zero-speed aircraft stays at its starting position. Consecutive coincident waypoints are skipped. A single waypoint or a path made entirely of coincident waypoints starts at its destination. Empty paths, non-finite coordinates, and paths whose cumulative distances overflow or would erase a non-zero segment are rejected with a `RangeError`. Tick requests must be non-negative safe integers and keep the resulting tick safe and elapsed time finite.
+Each tick normally multiplies the step in milliseconds by speed before dividing by 1,000. If the intermediate product overflows, the engine scales the speed first. Crossing comparisons use the computed progress directly. Arrival clamps progress to the route length and uses the exact final waypoint. The full-scenario and diagonal analytical tests retain their `1e-9` metre per-coordinate tolerance, and the synthetic route reaches the junction and destination exactly at 22 s and 60 s.
 
-Movement is synthetic and excludes acceleration, braking, and realistic turning.
+Repeated floating-point addition can round differently from the v0.1 elapsed-time calculation. For example, ten 0.1 m steps can leave progress just below a 1 m waypoint until the next tick. A displacement can also round to zero or be too small to change large cumulative progress, and short segments at large cumulative distances can lose precision. Batch partitioning preserves the same sequence of additions.
+
+Configure `timeStepMs` through the engine or scenario configuration. It defaults to 100 ms and accepts finite positive values, including fractional milliseconds. The browser uses the configured scenario step. Speed must be finite and non-negative. Consecutive coincident waypoints are skipped. Empty paths, non-finite coordinates, and paths whose cumulative distances overflow or would erase a non-zero segment are rejected with a `RangeError`. Tick requests must be non-negative safe integers and keep the resulting tick safe and elapsed time finite.
 
 ## Continuous Integration
 
