@@ -1,6 +1,15 @@
 # Airport Operations Simulator
 
-The v0.1 preview (package version `0.1.0`) is a synthetic engineering prototype. It demonstrates a single aircraft moving from a stand to a runway along a predefined route using illustrative geometry and movement assumptions without aviation validation. The browser presents the airport in Canvas 2D and provides playback controls and readouts. Browser playback and headless execution use the same deterministic fixed time-step engine.
+**[Open the live simulator](https://airport-operations-simulator.pages.dev)**
+
+Airport Operations Simulator **v0.1.0** is an engineering preview of a synthetic airport. It demonstrates how a single aircraft follows a predefined route from its stand, along a taxiway, to a destination on the runway.
+
+- View the runway, taxiway, stand, aircraft and route in a browser-based Canvas 2D display.
+- Start, pause, resume and reset playback, with readouts for elapsed simulation time, playback state and aircraft status.
+- Watch the aircraft stop at its destination while the simulation clock continues.
+- Run the same deterministic engine in the browser or headlessly in Node.js. The fixed time step is configurable in the engine and scenario.
+
+The airport geometry, constant 10 m/s speed and instantaneous turn are illustrative assumptions without aviation validation. The preview models one aircraft and omits acceleration, braking and realistic turning.
 
 Milestone acceptance remains open. AC01–AC15 are recorded as satisfied, and AC16 clean-checkout verification is deferred until the development environment is set up on Lantern. [v0.1 acceptance record](docs/v0.1-acceptance.md)
 
@@ -116,6 +125,8 @@ Movement is synthetic and excludes acceleration, braking, and realistic turning.
 ## Continuous Integration
 
 The GitHub Actions workflow runs on pushes to `main` and pull requests targeting `main`. It uses actions pinned to full commit SHAs, reads the Node.js version from `.nvmrc`, verifies the bundled npm version against `package.json`, and runs `npm ci` followed by `npm run check`.
+
+The live preview is hosted on Cloudflare Pages. [Deployment configuration and verification](docs/deployment.md)
 
 ## Engineering Conventions
 
