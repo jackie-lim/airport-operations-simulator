@@ -1,6 +1,8 @@
 # Airport Operations Simulator
 
-v0.1 is an interactive 2D simulator for a single aircraft moving from a synthetic stand to a runway along a predefined route. The browser presents the airport in Canvas 2D and provides playback controls and readouts. Browser playback and headless execution use the same deterministic fixed time-step engine.
+The v0.1 preview (package version `0.1.0`) is a synthetic engineering prototype. It demonstrates a single aircraft moving from a stand to a runway along a predefined route using illustrative geometry and movement assumptions without aviation validation. The browser presents the airport in Canvas 2D and provides playback controls and readouts. Browser playback and headless execution use the same deterministic fixed time-step engine.
+
+Milestone acceptance remains open. AC01–AC15 are recorded as satisfied, and AC16 clean-checkout verification is deferred until the development environment is set up on Lantern. [v0.1 acceptance record](docs/v0.1-acceptance.md)
 
 ## Technology Stack
 
