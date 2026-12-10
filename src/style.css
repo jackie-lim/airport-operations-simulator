@@ -1,0 +1,24 @@
+body {
+  margin: 0;
+  background: #f4f7f6;
+  color: #152822;
+  font-family: system-ui, sans-serif;
+}
+
+main {
+  max-width: 60rem;
+  margin-inline: auto;
+  padding: 2rem 1rem;
+}
+
+h1 {
+  margin: 0 0 1rem;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #15352f;
+  border-radius: 0.5rem;
+}
