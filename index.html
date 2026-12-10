@@ -10,10 +10,34 @@
   <body>
     <main>
       <h1>Airport Operations Simulator</h1>
-      <canvas id="airport" width="960" height="480" role="img" aria-label="Synthetic airport with one aircraft at its stand and a marked route via a taxiway to the runway.">
-        Your browser does not support canvas.
-      </canvas>
-      <p id="render-status" role="status"></p>
+      <section class="playback" aria-label="Simulation playback">
+        <div class="controls" role="group" aria-label="Playback controls">
+          <button id="start" class="primary" type="button">Start / resume</button>
+          <button id="pause" type="button">Pause</button>
+          <button id="reset" type="button">Reset</button>
+        </div>
+        <dl class="readouts">
+          <div>
+            <dt>Elapsed simulation time</dt>
+            <dd id="elapsed-time">0.0 s</dd>
+          </div>
+          <div>
+            <dt>Playback</dt>
+            <dd><span id="playback-status" role="status">Ready</span></dd>
+          </div>
+          <div>
+            <dt>Aircraft</dt>
+            <dd><span id="aircraft-status" role="status">At stand</span></dd>
+          </div>
+        </dl>
+      </section>
+      <figure class="airport-view">
+        <p id="render-status" role="status"></p>
+        <canvas id="airport" width="960" height="480" role="img" aria-label="Synthetic airport showing an aircraft and its marked route from the stand via the taxiway to the runway.">
+          Your browser does not support canvas.
+        </canvas>
+        <figcaption><span class="route-key" aria-hidden="true"></span>Aircraft route</figcaption>
+      </figure>
     </main>
   </body>
 </html>

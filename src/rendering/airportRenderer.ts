@@ -71,7 +71,8 @@ export function renderAirport(
   ], '#f2c55c', 2);
 
   const { aircraft, config: { waypoints } } = snapshot;
-  strokePath(waypoints, 'rgba(112, 217, 245, 0.75)', 3, [3, 7]);
+  strokePath(waypoints, '#14252c', 6, [6, 6]);
+  strokePath(waypoints, '#75e4fa', 3, [6, 6]);
 
   const position = worldToScreen(aircraft.position, transform);
   const endIndex = aircraft.nextWaypointIndex ?? waypoints.length - 1;

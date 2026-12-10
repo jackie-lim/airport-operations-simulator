@@ -1,18 +1,113 @@
+:root {
+  color-scheme: dark;
+  --surface: #141f2b;
+  --border: #394b5b;
+  --muted: #a9bfce;
+  --route: #75e4fa;
+}
+
 body {
   margin: 0;
-  background: #f4f7f6;
-  color: #152822;
+  background: #0b131d;
+  color: #edf4fa;
   font-family: system-ui, sans-serif;
 }
 
 main {
   max-width: 60rem;
   margin-inline: auto;
-  padding: 2rem 1rem;
+  padding: clamp(1.25rem, 4vw, 2.75rem) clamp(0.75rem, 3vw, 1.5rem);
 }
 
 h1 {
-  margin: 0 0 1rem;
+  margin: 0 0 1.25rem;
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.playback,
+.airport-view {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+.playback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  padding: 1rem;
+  margin-bottom: 0.875rem;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+button {
+  min-height: 2.75rem;
+  padding-inline: 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  background: #1b2b39;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #263a4b;
+}
+
+button.primary {
+  border-color: var(--route);
+  background: var(--route);
+  color: #0b2028;
+}
+
+button.primary:hover {
+  background: #a0eefb;
+}
+
+button:focus-visible {
+  outline: 2px solid #edf4fa;
+  outline-offset: 3px;
+}
+
+.readouts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem clamp(0.75rem, 3vw, 1.75rem);
+  margin: 0;
+}
+
+.readouts dt,
+figcaption {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.readouts dd {
+  margin: 0.25rem 0 0;
+  min-width: 4.25rem;
+  font-weight: 650;
+}
+
+#elapsed-time {
+  color: var(--route);
+  font-variant-numeric: tabular-nums;
+}
+
+.airport-view {
+  margin: 0;
+  overflow: hidden;
 }
 
 canvas {
@@ -20,5 +115,25 @@ canvas {
   width: 100%;
   height: auto;
   background: #15352f;
-  border-radius: 0.5rem;
+}
+
+figcaption {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.route-key {
+  width: 1.75rem;
+  border-top: 3px dashed var(--route);
+}
+
+#render-status {
+  margin: 0;
+}
+
+#render-status:not(:empty) {
+  padding: 0.75rem 1rem;
 }
