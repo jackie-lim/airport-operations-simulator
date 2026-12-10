@@ -5,10 +5,19 @@ import { advanceSimulation, createSimulation } from '../src/simulation/engine';
 
 const POSITION_TOLERANCE_METRES = 1e-9;
 
+function constantSpeed(speedMetresPerSecond: number) {
+  return {
+    initialSpeedMetresPerSecond: speedMetresPerSecond,
+    targetSpeedMetresPerSecond: speedMetresPerSecond,
+    accelerationMetresPerSecondSquared: 0.5,
+    brakingDecelerationMetresPerSecondSquared: 0.75,
+  };
+}
+
 test('follows the analytical horizontal and vertical positions from tick 0 through tick 8', () => {
   let state = createSimulation({
     waypoints: [{ x: 0, y: 0 }, { x: 3, y: 0 }, { x: 3, y: 4 }],
-    speedMetresPerSecond: 10,
+    ...constantSpeed(10),
     timeStepMs: 100,
   });
   const expectedPositions = [
@@ -36,7 +45,7 @@ test('follows the analytical horizontal and vertical positions from tick 0 throu
 test('moves diagonally by the correct distance on a 5-12-13 triangle', () => {
   const initial = createSimulation({
     waypoints: [{ x: 0, y: 0 }, { x: -5, y: 12 }],
-    speedMetresPerSecond: 1,
+    ...constantSpeed(1),
     timeStepMs: 1_000,
   });
   const { x, y } = advanceSimulation(initial).aircraft.position;
@@ -48,7 +57,7 @@ test('moves diagonally by the correct distance on a 5-12-13 triangle', () => {
 test('selects the next segment on exact intermediate waypoint arrival', () => {
   const initial = createSimulation({
     waypoints: [{ x: 0, y: 0 }, { x: 3, y: 0 }, { x: 3, y: 4 }],
-    speedMetresPerSecond: 10,
+    ...constantSpeed(10),
   });
 
   const junction = advanceSimulation(initial, 3);
@@ -64,7 +73,7 @@ test('selects the next segment on exact intermediate waypoint arrival', () => {
 test('carries remaining distance across multiple intermediate waypoints in one tick', () => {
   const initial = createSimulation({
     waypoints: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 2 }, { x: 5, y: 2 }],
-    speedMetresPerSecond: 50,
+    ...constantSpeed(50),
   });
 
   expect(advanceSimulation(initial).aircraft).toMatchObject({
@@ -79,7 +88,7 @@ test('carries remaining distance across multiple intermediate waypoints in one t
 test('stops exactly at the destination when movement exceeds the remaining distance', () => {
   const initial = createSimulation({
     waypoints: [{ x: 0, y: 0 }, { x: 3, y: 0 }, { x: 3, y: 4 }],
-    speedMetresPerSecond: 40,
+    ...constantSpeed(40),
   });
 
   const approach = advanceSimulation(initial);
@@ -102,7 +111,7 @@ test('stops exactly at the destination when movement exceeds the remaining dista
 test('arrives at exactly 63 metres on tick seven at 90 metres per second', () => {
   const initial = createSimulation({
     waypoints: [{ x: 0, y: 0 }, { x: 63, y: 0 }],
-    speedMetresPerSecond: 90,
+    ...constantSpeed(90),
     timeStepMs: 100,
   });
   const approach = advanceSimulation(initial, 6);
@@ -118,7 +127,7 @@ test('remains in transit when the computed destination is one representable valu
   const destinationX = 63 + 2 ** -47;
   const initial = createSimulation({
     waypoints: [{ x: 0, y: 0 }, { x: destinationX, y: 0 }],
-    speedMetresPerSecond: 90,
+    ...constantSpeed(90),
     timeStepMs: 100,
   });
   const approach = advanceSimulation(initial, 7);
@@ -134,7 +143,7 @@ test('preserves representable movement when converting the time step first would
   const expectedDistance = 2 ** -51 / 1_000;
   const initial = createSimulation({
     waypoints: [{ x: 0, y: 0 }, { x: 2 * expectedDistance, y: 0 }],
-    speedMetresPerSecond: 2 ** 1023,
+    ...constantSpeed(2 ** 1023),
     timeStepMs: Number.MIN_VALUE,
   });
 
@@ -148,7 +157,7 @@ test('preserves representable movement when converting the time step first would
 test('preserves finite movement when the product before unit conversion would overflow', () => {
   const initial = createSimulation({
     waypoints: [{ x: 0, y: 0 }, { x: Number.MAX_VALUE, y: 0 }],
-    speedMetresPerSecond: 500,
+    ...constantSpeed(500),
     timeStepMs: Number.MAX_VALUE,
   });
 
@@ -162,7 +171,7 @@ test('preserves finite movement when the product before unit conversion would ov
 test('clamps an overflowing displacement to the exact final waypoint', () => {
   const initial = createSimulation({
     waypoints: [{ x: 0, y: 0 }, { x: Number.MAX_VALUE, y: 0 }],
-    speedMetresPerSecond: Number.MAX_VALUE,
+    ...constantSpeed(Number.MAX_VALUE),
     timeStepMs: 2_000,
   });
 
@@ -182,7 +191,7 @@ test('skips consecutive identical points at the start, within the path, and at t
       { x: 1, y: 0 }, { x: 1, y: 0 },
       { x: 1, y: 2 }, { x: 1, y: 2 },
     ],
-    speedMetresPerSecond: 10,
+    ...constantSpeed(10),
   });
 
   expect(initial.aircraft.nextWaypointIndex).toBe(2);
@@ -202,7 +211,7 @@ test('skips consecutive identical points at the start, within the path, and at t
 test('uses the final non-zero segment heading when a single tick crosses the entire route', () => {
   const initial = createSimulation({
     waypoints: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: -2 }, { x: 1, y: -2 }],
-    speedMetresPerSecond: 40,
+    ...constantSpeed(40),
   });
 
   expect(initial.aircraft.headingRadians).toBe(0);
@@ -220,7 +229,7 @@ test.each([
   { waypoints: [{ x: 2, y: -4 }] },
   { waypoints: [{ x: 2, y: -4 }, { x: 2, y: -4 }] },
 ])('starts at the destination when the path has zero total length', ({ waypoints }) => {
-  const initial = createSimulation({ waypoints, speedMetresPerSecond: 10 });
+  const initial = createSimulation({ waypoints, ...constantSpeed(10) });
 
   expect(initial.aircraft).toMatchObject({
     position: { x: 2, y: -4 },
@@ -235,7 +244,7 @@ test.each([
 test('keeps a zero-speed aircraft stationary on a non-degenerate path', () => {
   const initial = createSimulation({
     waypoints: [{ x: -2, y: 3 }, { x: 10, y: 1 }],
-    speedMetresPerSecond: 0,
+    ...constantSpeed(0),
   });
 
   const later = advanceSimulation(initial, 100);

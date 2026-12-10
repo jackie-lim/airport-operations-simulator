@@ -5,15 +5,30 @@ const DEFAULT_TIME_STEP_MS = 100;
 
 export function createSimulation({
   waypoints,
-  speedMetresPerSecond,
+  initialSpeedMetresPerSecond,
+  targetSpeedMetresPerSecond,
+  accelerationMetresPerSecondSquared,
+  brakingDecelerationMetresPerSecondSquared,
   timeStepMs = DEFAULT_TIME_STEP_MS,
 }: SimulationConfig): SimulationState {
   if (!Number.isFinite(timeStepMs) || timeStepMs <= 0) {
     throw new RangeError('Time step must be a finite positive number of milliseconds.');
   }
 
-  if (!Number.isFinite(speedMetresPerSecond) || speedMetresPerSecond < 0) {
-    throw new RangeError('Speed must be a finite non-negative number of metres per second.');
+  if (!Number.isFinite(initialSpeedMetresPerSecond) || initialSpeedMetresPerSecond < 0) {
+    throw new RangeError('Initial speed must be a finite non-negative number of metres per second.');
+  }
+
+  if (!Number.isFinite(targetSpeedMetresPerSecond) || targetSpeedMetresPerSecond < 0) {
+    throw new RangeError('Target speed must be a finite non-negative number of metres per second.');
+  }
+
+  if (!Number.isFinite(accelerationMetresPerSecondSquared) || accelerationMetresPerSecondSquared <= 0) {
+    throw new RangeError('Acceleration must be a finite positive number of metres per second squared.');
+  }
+
+  if (!Number.isFinite(brakingDecelerationMetresPerSecondSquared) || brakingDecelerationMetresPerSecondSquared <= 0) {
+    throw new RangeError('Braking deceleration must be a finite positive number of metres per second squared.');
   }
 
   if (!Array.isArray(waypoints) || waypoints.length === 0) {
@@ -30,11 +45,18 @@ export function createSimulation({
     return Object.freeze({ x, y });
   }));
   const waypointDistancesMetres = measureWaypointDistances(path);
-  const aircraft = createAircraft(path, waypointDistancesMetres, speedMetresPerSecond);
+  const aircraft = createAircraft(path, waypointDistancesMetres, initialSpeedMetresPerSecond);
 
   return Object.freeze({
     tick: 0,
-    config: Object.freeze({ waypoints: path, speedMetresPerSecond, timeStepMs }),
+    config: Object.freeze({
+      waypoints: path,
+      initialSpeedMetresPerSecond,
+      targetSpeedMetresPerSecond,
+      accelerationMetresPerSecondSquared,
+      brakingDecelerationMetresPerSecondSquared,
+      timeStepMs,
+    }),
     waypointDistancesMetres,
     aircraft,
   });
@@ -50,7 +72,7 @@ export function advanceSimulation(state: SimulationState, tickCount = 1): Simula
   }
 
   const finalTick = state.tick + tickCount;
-  const { timeStepMs, waypoints } = state.config;
+  const { timeStepMs, targetSpeedMetresPerSecond } = state.config;
   const elapsedMs = finalTick * timeStepMs;
   if (!Number.isSafeInteger(finalTick) || !Number.isFinite(elapsedMs)) {
     throw new RangeError('Requested simulation time is out of range.');
@@ -61,10 +83,13 @@ export function advanceSimulation(state: SimulationState, tickCount = 1): Simula
   }
 
   let aircraft = state.aircraft;
-  // For now, zero speed permanently freezes aircraft state. Revisit this shortcut
-  // when a tick can change a stationary aircraft or trigger another event.
-  for (let tick = state.tick; tick < finalTick && aircraft.groundSpeedMetresPerSecond > 0; tick += 1) {
-    aircraft = moveAircraft(aircraft, waypoints, state.waypointDistancesMetres, timeStepMs);
+  for (let tick = state.tick; tick < finalTick; tick += 1) {
+    // Arrival or a stationary aircraft with a zero target leaves only clock ticks.
+    if (aircraft.nextWaypointIndex === null ||
+      (aircraft.groundSpeedMetresPerSecond === 0 && targetSpeedMetresPerSecond === 0)) {
+      break;
+    }
+    aircraft = moveAircraft(aircraft, state.config, state.waypointDistancesMetres);
   }
 
   return Object.freeze({ ...state, tick: finalTick, aircraft });

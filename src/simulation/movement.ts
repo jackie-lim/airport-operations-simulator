@@ -1,4 +1,5 @@
-import type { AircraftState, Point } from './types';
+import { calculateKinematicStep } from './kinematics';
+import type { AircraftState, Point, SimulationState } from './types';
 
 export function measureWaypointDistances(waypoints: readonly Point[]): readonly number[] {
   const distances = [0];
@@ -26,7 +27,7 @@ function getHeadingRadians(start: Point, end: Point): number {
 export function createAircraft(
   waypoints: readonly Point[],
   waypointDistancesMetres: readonly number[],
-  speedMetresPerSecond: number,
+  initialSpeedMetresPerSecond: number,
 ): AircraftState {
   const firstTargetIndex = waypointDistancesMetres.findIndex((distance) => distance > 0);
   const hasRouteToTravel = firstTargetIndex !== -1;
@@ -36,7 +37,7 @@ export function createAircraft(
     headingRadians: hasRouteToTravel
       ? getHeadingRadians(waypoints[firstTargetIndex - 1], waypoints[firstTargetIndex])
       : 0,
-    groundSpeedMetresPerSecond: hasRouteToTravel && speedMetresPerSecond > 0 ? speedMetresPerSecond : 0,
+    groundSpeedMetresPerSecond: hasRouteToTravel ? Math.max(0, initialSpeedMetresPerSecond) : 0,
     routeProgressMetres: 0,
     nextWaypointIndex: hasRouteToTravel ? firstTargetIndex : null,
   });
@@ -45,27 +46,29 @@ export function createAircraft(
 // Advance one fixed tick on the validated, immutable waypoint route.
 export function moveAircraft(
   aircraft: AircraftState,
-  waypoints: readonly Point[],
+  config: SimulationState['config'],
   waypointDistancesMetres: readonly number[],
-  timeStepMs: number,
 ): AircraftState {
   let nextWaypointIndex = aircraft.nextWaypointIndex;
   if (nextWaypointIndex === null) {
     return aircraft;
   }
 
-  const { groundSpeedMetresPerSecond } = aircraft;
-  const unscaledDistance = timeStepMs * groundSpeedMetresPerSecond;
-  // Multiplying before conversion protects tiny time steps. Scale the speed
-  // first if the intermediate product overflows.
-  const tickDistanceMetres = Number.isFinite(unscaledDistance)
-    ? unscaledDistance / 1_000
-    : timeStepMs * (groundSpeedMetresPerSecond / 1_000);
+  const { waypoints } = config;
+  const { speedMetresPerSecond, distanceMetres } = calculateKinematicStep(
+    aircraft.groundSpeedMetresPerSecond,
+    config.targetSpeedMetresPerSecond,
+    config.accelerationMetresPerSecondSquared,
+    config.brakingDecelerationMetresPerSecondSquared,
+    config.timeStepMs,
+  );
   const finalIndex = waypoints.length - 1;
   const routeLengthMetres = waypointDistancesMetres[finalIndex];
-  const routeProgressMetres = Math.min(aircraft.routeProgressMetres + tickDistanceMetres, routeLengthMetres);
+  const routeProgressMetres = Math.min(aircraft.routeProgressMetres + distanceMetres, routeLengthMetres);
   if (routeProgressMetres === aircraft.routeProgressMetres) {
-    return aircraft;
+    return speedMetresPerSecond === aircraft.groundSpeedMetresPerSecond
+      ? aircraft
+      : Object.freeze({ ...aircraft, groundSpeedMetresPerSecond: speedMetresPerSecond });
   }
 
   if (routeProgressMetres === routeLengthMetres) {
@@ -104,6 +107,7 @@ export function moveAircraft(
     ...aircraft,
     position,
     headingRadians: getHeadingRadians(start, end),
+    groundSpeedMetresPerSecond: speedMetresPerSecond,
     routeProgressMetres,
     nextWaypointIndex,
   });

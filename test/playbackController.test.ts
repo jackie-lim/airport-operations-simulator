@@ -16,7 +16,7 @@ test('starts ready, at the stand, with a zero simulation clock', () => {
   expect(playback.snapshot).toBe(initial);
   expect(initial.tick).toBe(0);
   expect(initial.config.timeStepMs).toBe(100);
-  expect(initial.config.speedMetresPerSecond).toBe(10);
+  expect(initial.aircraft.groundSpeedMetresPerSecond).toBe(10);
   expect(engine.getElapsedTimeMs(initial)).toBe(0);
   expect(initial.aircraft.position).toEqual({ x: 480, y: 244 });
 });

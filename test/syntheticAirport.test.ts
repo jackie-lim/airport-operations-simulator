@@ -7,7 +7,8 @@ import { advanceSimulation, createSimulation, getElapsedTimeMs } from '../src/si
 
 test('follows the full synthetic route at 10 m/s and remains stationary after arrival', () => {
   let state = createSimulation(syntheticAirport.simulation);
-  expect(state.config.speedMetresPerSecond).toBe(10);
+  expect(state.config.initialSpeedMetresPerSecond).toBe(10);
+  expect(state.config.targetSpeedMetresPerSecond).toBe(10);
   expect(state.config.timeStepMs).toBe(100);
   expect(state.aircraft.position).toEqual({ x: 480, y: 244 });
 

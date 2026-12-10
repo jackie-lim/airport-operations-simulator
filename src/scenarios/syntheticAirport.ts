@@ -29,7 +29,10 @@ export const syntheticAirport: AirportScenario = {
       { x: taxiway.x + taxiway.width / 2, y: runway.y + runway.height / 2 },
       { x: runway.x + 100, y: runway.y + runway.height / 2 },
     ],
-    speedMetresPerSecond: 10,
+    initialSpeedMetresPerSecond: 10,
+    targetSpeedMetresPerSecond: 10,
+    accelerationMetresPerSecondSquared: 0.5,
+    brakingDecelerationMetresPerSecondSquared: 0.75,
     timeStepMs: 100,
   },
 };

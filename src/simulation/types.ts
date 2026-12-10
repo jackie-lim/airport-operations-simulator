@@ -5,7 +5,10 @@ export interface Point {
 
 export interface SimulationConfig {
   readonly waypoints: readonly Point[];
-  readonly speedMetresPerSecond: number;
+  readonly initialSpeedMetresPerSecond: number;
+  readonly targetSpeedMetresPerSecond: number;
+  readonly accelerationMetresPerSecondSquared: number;
+  readonly brakingDecelerationMetresPerSecondSquared: number;
   readonly timeStepMs?: number;
 }
 

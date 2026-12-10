@@ -13,7 +13,7 @@ The airport geometry, constant 10 m/s speed and instantaneous turn are illustrat
 
 The historical v0.1 acceptance record lists AC01–AC15 as satisfied and records that AC16 clean-checkout verification was deferred until development environment setup on Lantern. [v0.1 acceptance record](docs/v0.1-acceptance.md)
 
-The current v0.2A Increment 1 engine advances aircraft state sequentially while retaining the constant-speed scenario as a regression reference. Acceleration and progressive braking, connected straight and circular-arc route geometry, operational states, route-aware rendering interpolation, and the operational interface redesign remain outstanding for v0.2A acceptance.
+The current v0.2A Increment 2 engine accelerates and brakes toward a configured target speed on sequential ticks. The browser still uses the constant-speed scenario as a transitional regression reference. Route-aware speed planning, progressive stopping at the holding position, connected straight and circular-arc route geometry, operational states, route-aware rendering interpolation, and the operational interface redesign remain outstanding for v0.2A acceptance.
 
 ## Technology Stack
 
@@ -119,17 +119,35 @@ arrived.aircraft.nextWaypointIndex; // null (arrived)
 
 The integer tick is the authoritative clock. `advanceSimulation` advances one tick by default or a requested number of ticks synchronously. It returns a frozen snapshot and preserves previous states. A request for zero ticks returns the same snapshot. Call `createSimulation` again with the same configuration to restart.
 
-The frozen aircraft state carries a stable `id` across ticks and resets, its world position in metres, its heading, its current ground speed in metres per second, its cumulative route progress in metres, and its next-waypoint cursor. The frozen configuration owns the aircraft's assigned route and sets its starting speed. The aircraft state supplies the speed and progress for the next movement transition. A zero-speed aircraft stays at the start of a non-degenerate route, and arriving sets the speed to zero and clears the cursor.
+The frozen aircraft state carries a stable `id` across ticks and resets, its world position in metres, its heading, its current ground speed (`aircraft.groundSpeedMetresPerSecond`), its cumulative route progress in metres, and its next-waypoint cursor. Each movement transition uses the previous snapshot's speed and progress. The frozen configuration owns the route, supplies the initial speed at creation, and supplies a fixed target speed for all ticks on the route.
 
 Heading is a signed angle in radians from `Math.atan2`, measured clockwise from positive `x` in the world where positive `y` points down. It follows the first non-zero segment at the start and the outgoing non-zero segment at an exact intermediate waypoint. At arrival it follows the final non-zero segment. A route of zero total length starts at its destination with heading zero.
 
-The engine measures cumulative waypoint distances at initialisation. Each moving tick adds one fixed-step displacement to the preceding aircraft state's progress, scans through any reached waypoints, and determines position from progress along the selected straight segment. A batch runs the same transition in the same order as individual ticks. Once the aircraft has arrived, or if it starts at zero speed, only the clock advances. This shortcut remains equivalent to individual ticks while a zero-speed aircraft is permanently stationary and there are no intermediate events. Future acceleration from rest or events at specific ticks would require revisiting the shortcut.
+The engine measures cumulative waypoint distances at initialisation. Each movement tick calculates the next speed and adds the integrated displacement to route progress. It scans through any reached waypoints and derives position along the selected straight segment. A batch runs the same transitions in the same order as individual ticks. When both current and target speed are zero, or the aircraft has arrived, the remaining ticks advance only the clock.
 
-Each tick normally multiplies the step in milliseconds by speed before dividing by 1,000. If the intermediate product overflows, the engine scales the speed first. Crossing comparisons use the computed progress directly. Arrival clamps progress to the route length and uses the exact final waypoint. The full-scenario and diagonal analytical tests retain their `1e-9` metre per-coordinate tolerance, and the synthetic route reaches the junction and destination exactly at 22 s and 60 s.
+Arrival clamps progress to the route length, takes the exact final waypoint, sets speed instantly to zero, and clears the cursor. This is transitional destination handling. Choosing when to brake and stopping progressively at the holding position require route-aware speed planning.
 
-Repeated floating-point addition can round differently from the v0.1 elapsed-time calculation. For example, ten 0.1 m steps can leave progress just below a 1 m waypoint until the next tick. A displacement can also round to zero or be too small to change large cumulative progress, and short segments at large cumulative distances can lose precision. Batch partitioning preserves the same sequence of additions.
+### Kinematic Configuration and Integration
 
-Configure `timeStepMs` through the engine or scenario configuration. It defaults to 100 ms and accepts finite positive values, including fractional milliseconds. The browser uses the configured scenario step. Speed must be finite and non-negative. Consecutive coincident waypoints are skipped. Empty paths, non-finite coordinates, and paths whose cumulative distances overflow or would erase a non-zero segment are rejected with a `RangeError`. Tick requests must be non-negative safe integers and keep the resulting tick safe and elapsed time finite.
+| Configuration field | Meaning | Experimental reference |
+| --- | --- | --- |
+| `initialSpeedMetresPerSecond` | Ground speed at tick zero on a route with distance remaining | 0 m/s for acceleration from rest |
+| `targetSpeedMetresPerSecond` | Ground speed the engine approaches and then maintains while on the route | 8 m/s for straight taxi |
+| `accelerationMetresPerSecondSquared` | Rate of increase below target speed | 0.5 m/s² |
+| `brakingDecelerationMetresPerSecondSquared` | Positive magnitude of the rate of decrease above target speed | 0.75 m/s² |
+| `timeStepMs` | Fixed tick duration, optional and defaults to 100 ms | 100 ms |
+
+Initial and target speeds must be finite and non-negative. Both rate magnitudes and the tick duration must be finite and positive. Fractional milliseconds are accepted. The straight-route tests use 200 m to isolate acceleration and braking from endpoint handling. They also use 4 m/s as a fixed lower target in a braking experiment. The 4 m/s turning target is reserved for route-aware movement. The browser's transitional scenario explicitly sets both initial and target speed to 10 m/s and uses the same engine.
+
+The browser-independent calculation uses `vNew = vCurrent + a × dt` and `distance = (vCurrent + 0.5 × a × dt) × dt`, where `dt` is the phase duration in seconds. The signed acceleration `a` is positive below target and negative above target. If the aircraft reaches the target within a tick, the engine integrates the speed change up to that point and adds `targetSpeed × remainingSeconds`. When the target is zero, the remainder contributes no displacement. If the speed already equals the target, displacement is speed times tick duration.
+
+### Numerical Behaviour
+
+Full-tick calculations normally multiply by the duration in milliseconds before dividing by 1,000, and scale the rate first if the intermediate product overflows. Waypoint crossing compares computed progress directly. Kinematic reference checks use an absolute tolerance of `1e-9` m for distance and `1e-9` m/s for speed. The full-scenario and diagonal checks use `1e-9` m per coordinate. The synthetic regression still reaches the junction at exactly 22 s and the destination at exactly 60 s.
+
+Repeated floating-point additions can land just short of an analytical boundary. For example, ten 0.1 m steps can leave progress just below a 1 m waypoint. At extreme scales, a speed increment or displacement can round away, and splitting tiny phases into seconds can underflow. A short segment can also lose precision at a large cumulative distance. Batch partitioning preserves the sequence of arithmetic operations.
+
+Consecutive coincident waypoints are skipped. Empty paths, non-finite coordinates, and paths whose cumulative distances overflow or would erase a non-zero segment are rejected with a `RangeError`. Tick requests must be non-negative safe integers and keep the resulting tick safe and elapsed time finite.
 
 ## Continuous Integration
 
