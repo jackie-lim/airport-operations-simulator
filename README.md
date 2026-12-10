@@ -4,7 +4,7 @@ This project lays the groundwork for an interactive 2D airport operations simula
 
 ## Project Status
 
-The browser page draws a static runway placeholder using Canvas 2D. The headless engine advances one aircraft along a predefined path in fixed simulation ticks. Browser playback, controls, and aircraft rendering are planned for later tasks.
+The browser draws a synthetic airport and one aircraft at its stand using Canvas 2D. The headless engine can advance the aircraft along a predefined route in fixed simulation ticks. The renderer accepts snapshots at any tick. The browser displays tick zero on load, with playback and controls planned for later tasks.
 
 ## Technology Stack
 
@@ -26,7 +26,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite to see the simulator title and the static runway. Use a browser with Canvas 2D support.
+Open the URL printed by Vite to see the airport layout and the aircraft at its stand. Use a browser with Canvas 2D support.
 
 ## Development Commands
 
@@ -41,6 +41,24 @@ Open the URL printed by Vite to see the simulator title and the static runway. U
 | `npm run check` | Run type checking, tests, and the production build. |
 
 Run `npm run check` before submitting changes. The simulation tests execute headlessly in Vitest's Node environment. Verify Canvas 2D rendering in a browser when changing the application entry point or canvas.
+
+## Synthetic Airport and Rendering
+
+The layout uses metres, with the origin at the runway's upper-left corner. Positive `x` points right and positive `y` points down. These dimensions and movement settings are illustrative implementation assumptions without aviation validation.
+
+| Surface | Top-left (m) | Width × height (m) |
+| --- | --- | --- |
+| Runway | (0, 0) | 800 × 48 |
+| Taxiway | (464, 24) | 32 × 200 |
+| Aircraft stand | (440, 208) | 80 × 72 |
+
+The taxiway overlaps the runway and stand. The route starts at the stand centre `(480, 244)`, follows the taxiway centreline to `(480, 24)`, then turns along the runway to `(100, 24)`. The aircraft travels at a constant 10 m/s with a 100 ms simulation time step and changes direction at the junction without a turn radius.
+
+The scenario supplies the pavement geometry and the configuration passed to `createSimulation`. The renderer draws the route from the snapshot's waypoints and positions the aircraft using `snapshot.aircraft.position`. It orients the silhouette along the active route segment, or along the final segment once the aircraft has arrived. Drawing leaves the snapshot and simulation clock untouched.
+
+The renderer fits the pavement bounds inside the canvas with at least 48 canvas pixels of padding at the configured canvas size. It takes the smaller ratio of available pixels to world extent across the two axes, giving one scale in pixels per metre. It centres the scaled bounds by applying separate horizontal and vertical offsets. Each screen coordinate is its world coordinate multiplied by the scale plus its axis offset. Both coordinate systems increase downwards on the vertical axis. The aircraft silhouette uses fixed canvas-pixel dimensions for visibility.
+
+The Canvas tests use a stub to check drawing calls, including the projected positions of initial, moving and arrived snapshots. Visual appearance and the context-unavailable message can be checked in a real browser.
 
 ## Headless Simulation
 
