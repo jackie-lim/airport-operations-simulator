@@ -92,3 +92,46 @@ test.each(['pause', 'reset'] as const)('stale callbacks after %s stay inert even
   expect(loop.playback.snapshot.tick).toBe(running.tick + 1);
   expect([...loop.callbacks.keys()]).toEqual([3]);
 });
+
+test('replays simultaneous junction commands with the same results at different presentation frequencies', () => {
+  function replay(commands: readonly PlaybackCommand[], intermediateFrames: readonly number[]) {
+    const loop = setupLoop();
+    const { playback } = loop;
+    loop.dispatch('start', 0);
+    for (const [frame, timestamp] of intermediateFrames.entries()) {
+      loop.frame(frame, timestamp);
+    }
+
+    const junction = commands.map((command) => {
+      loop.dispatch(command, 22_000);
+      return { status: playback.status, snapshot: playback.snapshot };
+    });
+    loop.dispatch('start', 22_000);
+    const [pendingFrame] = loop.callbacks.keys();
+    loop.frame(pendingFrame, 60_000);
+
+    return { junction, arrived: playback.snapshot, presentations: loop.present.mock.calls.length };
+  }
+
+  const pauseThenStart = ['pause', 'start'] as const;
+  const startThenPause = ['start', 'pause'] as const;
+  const frames = [100, 2_450, 10_000, 21_999];
+  const sparse = replay(pauseThenStart, []);
+  const dense = replay(pauseThenStart, frames);
+  const reverse = replay(startThenPause, []);
+
+  expect(replay(pauseThenStart, [])).toStrictEqual(sparse);
+  expect(replay(startThenPause, [])).toStrictEqual(reverse);
+  expect(sparse.junction.map(({ status }) => status)).toEqual(['paused', 'running']);
+  expect(reverse.junction.map(({ status }) => status)).toEqual(['running', 'paused']);
+  for (const { snapshot } of [...sparse.junction, ...reverse.junction]) {
+    expect(snapshot.tick).toBe(220);
+    expect(snapshot.aircraft.position).toEqual({ x: 480, y: 24 });
+  }
+  expect(dense.junction).toStrictEqual(sparse.junction);
+  expect(dense.presentations).toBeGreaterThan(sparse.presentations);
+  expect(dense.arrived).toStrictEqual(sparse.arrived);
+  expect(reverse.arrived).toStrictEqual(sparse.arrived);
+  expect(sparse.arrived.tick).toBe(600);
+  expect(sparse.arrived.aircraft).toEqual({ position: { x: 100, y: 24 }, nextWaypointIndex: null });
+});
