@@ -58,7 +58,7 @@ If the browser cannot create a Canvas 2D context, the page displays a fallback m
 | `npm run test:watch` | Run Vitest in watch mode. |
 | `npm run check` | Run type checking, tests, and the production build. |
 
-Run `npm run check` and `git diff --check` before submitting changes. The tests run in Vitest’s Node environment and include the shipped scenario, command ordering, frame scheduling, Canvas drawing calls and the missing-context fallback. The acceptance matrix maps each criterion to its evidence and gives the browser and clean-checkout verification procedures. [v0.1 acceptance record](docs/v0.1-acceptance.md)
+Choose local checks according to the change’s regression risk and run `npm run check` for substantive application changes. The tests run in Vitest’s Node environment and include the shipped scenario, command ordering, frame scheduling, Canvas drawing calls and the missing-context fallback. The acceptance matrix maps each criterion to its evidence and gives the browser and clean-checkout verification procedures. [v0.1 acceptance record](docs/v0.1-acceptance.md)
 
 ## Architecture and Command Ordering
 
@@ -130,6 +130,4 @@ The live preview is hosted on Cloudflare Pages. [Deployment configuration and ve
 
 ## Engineering Conventions
 
-- Conventional Commits v1.0.0
-- GitHub Flow and focused pull requests
-- Automated verification and human review before merging
+See [AGENTS.md](AGENTS.md) for the branching, verification and approval policy.

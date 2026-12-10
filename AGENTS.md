@@ -32,11 +32,10 @@ Do not introduce additional frameworks, languages, dependencies or infrastructur
 - Inspect the existing repository and relevant implementation before making changes.
 - Follow the approved project specification and development roadmap.
 - Establish measurable acceptance criteria before implementation.
-- Work in small, focused and independently verifiable increments.
-- Prioritise practical progress, correctness, maintainability and simplicity.
+- Group closely related implementation and verification work into focused, independently verifiable increments. Use one branch and pull request per coherent increment when section 7 calls for them.
+- Prioritise practical progress, correctness, maintainability and simplicity. Keep process steps that address a concrete project need.
 - Avoid unnecessary dependencies, abstractions, infrastructure and premature optimisation.
 - Focus on the current development milestone rather than implementing future extensions.
-- Group related implementation and verification activities.
 - Explain unfamiliar technologies and important engineering decisions without repeating basic programming concepts.
 
 ## 4. Agent Autonomy and Approval
@@ -52,17 +51,13 @@ Do not introduce additional frameworks, languages, dependencies or infrastructur
 
 ## 5. Engineering and Verification
 
-- Match the depth of review and verification to the complexity and risk of the change.
+- Match local verification and independent review to the complexity and regression risk. Use focused checks for low-risk changes and independent review for substantial or higher-risk changes.
 - Maintain strict TypeScript type checking.
 - Preserve reproducible dependencies through npm and package-lock.json.
 - Use npm ci when reproducing the development environment.
 - Test new functionality and relevant edge cases.
-- Use npm run check as the consolidated quality gate for substantive application changes.
-- Perform independent review for substantive implementations.
-- Do not repeat expensive verification or introduce additional tools without meaningful justification.
-- Avoid unnecessary manual checks for trivial documentation changes.
-- Report actual verification results, failures and unresolved limitations.
-- Never claim that unexecuted checks have passed.
+- Use `npm run check` as the consolidated quality gate for substantive application changes.
+- Reuse applicable verification and review evidence. Repeat checks or reviews when changes or gaps in coverage warrant it.
 
 ## 6. Simulation Engineering
 
@@ -76,13 +71,11 @@ Do not introduce additional frameworks, languages, dependencies or infrastructur
 ## 7. Version Control
 
 - Follow Conventional Commits v1.0.0.
-- Use GitHub Flow with short-lived branches for substantive changes.
-- Name branches using type/short-description.
-- Keep commits and pull requests focused on logical changes.
+- Use short-lived branches and focused pull requests for substantial features, architectural changes, complex bug fixes and higher-risk changes. Name branches using `type/short-description`.
+- Allow direct commits to `main` for isolated low-risk changes such as documentation, minor styling and version metadata after appropriate local verification.
 - Prefer squash merging unless preserving individual commits is necessary.
-- Keep main stable and avoid direct changes after initial repository bootstrap.
 - Do not commit, push, merge or rewrite Git history without explicit approval.
-- Verify applicable automated checks before merging.
+- Keep `main` stable by preserving automated CI/CD and verifying applicable automated checks before merging.
 
 ## 8. Security
 
@@ -107,7 +100,7 @@ Do not introduce additional frameworks, languages, dependencies or infrastructur
 
 - Summarise implemented changes and their rationale.
 - Identify affected files.
-- Provide verification commands and actual results.
+- Report the verification commands run and their actual results, including failures, in one concise summary.
 - Disclose deviations from requirements, assumptions and remaining limitations.
 - Distinguish completed implementation from proposed future work.
 - Recommend the next concrete activity without unnecessarily expanding scope.
