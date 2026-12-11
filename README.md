@@ -2,7 +2,7 @@
 
 **[Open the live simulator](https://airport-operations-simulator.pages.dev)**
 
-The public **v0.1.0** release is an engineering preview of a synthetic airport. It demonstrates how a single aircraft follows a predefined route from its stand, along a taxiway, to a destination on the runway.
+The live simulator runs the deployed **v0.1.0** release, an engineering preview of a synthetic airport. It demonstrates how a single aircraft follows a predefined route from its stand, along a taxiway, to a destination on the runway.
 
 - View the runway, taxiway, stand, aircraft and route in a browser-based Canvas 2D display.
 - Start, pause, resume and reset playback, with readouts for elapsed simulation time, playback state and aircraft status.
@@ -11,9 +11,9 @@ The public **v0.1.0** release is an engineering preview of a synthetic airport. 
 
 The airport geometry, constant 10 m/s speed and instantaneous turn are illustrative assumptions without aviation validation. The preview models one aircraft and omits acceleration, braking and realistic turning.
 
-The historical v0.1 acceptance record lists AC01–AC15 as satisfied and records that AC16 clean-checkout verification was deferred until development environment setup on Lantern. [v0.1 acceptance record](docs/v0.1-acceptance.md)
+All sixteen v0.1 milestone acceptance criteria (AC01–AC16) are satisfied. The project owner completed C1 clean-checkout verification of tag `v0.1.0` on Lantern on 11 December 2026. The separate real-browser Canvas fallback (B3) and assistive-technology checks remain pending. [v0.1 acceptance record](docs/v0.1-acceptance.md)
 
-The v0.2A Increment 4 engine adds progressive braking to a holding position, continuous footprint clearance checks and the At stand → Taxiing → Holding short lifecycle. The holding approach is an engineering scenario available through the simulation engine. The browser uses the original constant-speed scenario as a transitional regression reference. [v0.2A acceptance record](docs/v0.2A-acceptance.md)
+The in-development v0.2A feature branch implements aircraft movement through Increment 4. Its engine adds progressive braking to a holding position, continuous footprint clearance checks and the At stand → Taxiing → Holding short lifecycle. The holding approach is an engineering scenario available through the simulation engine. The branch's browser app uses the original constant-speed scenario as a transitional regression reference. [v0.2A acceptance record](docs/v0.2A-acceptance.md)
 
 ## Technology Stack
 
