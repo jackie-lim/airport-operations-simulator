@@ -38,16 +38,30 @@ export function createSimulation(input: SimulationConfig): SimulationState {
     timeStepMs,
   };
   if ('segments' in input) {
+    const { initialOperationalState } = input;
+    if (initialOperationalState !== undefined &&
+        (initialOperationalState !== 'ready-to-taxi' || initialSpeedMetresPerSecond !== 0 || input.holding === undefined)) {
+      throw new RangeError('The initial operational state must be ready-to-taxi on a stationary holding route.');
+    }
     const route = measureRoute(input.segments);
     const holding = input.holding === undefined ? undefined : validateHoldingRoute(route, input.holding);
-    const config = Object.freeze({ ...movement, segments: route.segments, ...(holding && { holding }) });
+    const config = Object.freeze({
+      ...movement, segments: route.segments, ...(holding && { holding }),
+      ...(initialOperationalState && { initialOperationalState }),
+    });
     const speedPlan = planSpeeds(route, config);
+    const operationalState = holding
+      ? initialOperationalState ?? (initialSpeedMetresPerSecond > 0 ? 'taxiing' : 'at-stand')
+      : undefined;
     return Object.freeze({
       tick: 0, config, route, speedPlan,
-      aircraft: createAircraft(route, initialSpeedMetresPerSecond, true, holding !== undefined),
+      aircraft: createAircraft(route, initialSpeedMetresPerSecond, true, operationalState),
     });
   }
 
+  if ('initialOperationalState' in input && input.initialOperationalState !== undefined) {
+    throw new RangeError('An initial operational state requires a segmented holding route.');
+  }
   if ('holding' in input) {
     throw new RangeError('A holding route requires straight or arc segments and a speed plan.');
   }

@@ -59,11 +59,12 @@ export interface WaypointSimulationConfig extends MovementConfig {
 export interface SegmentSimulationConfig extends MovementConfig {
   readonly segments: readonly RouteSegment[];
   readonly holding?: HoldingConfig;
+  readonly initialOperationalState?: 'ready-to-taxi';
 }
 
 export type SimulationConfig = WaypointSimulationConfig | SegmentSimulationConfig;
 
-export type AircraftOperationalState = 'at-stand' | 'taxiing' | 'holding-short';
+export type AircraftOperationalState = 'at-stand' | 'ready-to-taxi' | 'taxiing' | 'holding-short';
 
 export interface AircraftState extends AircraftPose {
   readonly id: string;

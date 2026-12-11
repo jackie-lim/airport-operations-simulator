@@ -22,11 +22,11 @@ function sampleAircraft(
 }
 
 export function createAircraft(
-  route: MeasuredRoute, initialSpeed: number, hasPlan: boolean, hasHolding = false,
+  route: MeasuredRoute, initialSpeed: number, hasPlan: boolean, operationalState?: AircraftOperationalState,
 ): AircraftState {
   return sampleAircraft(route, 0, Math.max(0, initialSpeed),
     hasPlan ? Object.freeze({ index: 0, elapsedMs: 0 }) : undefined,
-    hasHolding ? (initialSpeed > 0 ? 'taxiing' : 'at-stand') : undefined);
+    operationalState);
 }
 
 export function moveAircraft(

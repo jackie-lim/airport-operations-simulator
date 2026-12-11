@@ -27,6 +27,7 @@ const playback = createPlaybackController(referenceHoldingApproach);
 const statusLabels = { ready: 'Ready', running: 'Running', paused: 'Paused' };
 const aircraftLabels: Record<AircraftOperationalState, string> = {
   'at-stand': 'At stand',
+  'ready-to-taxi': 'Ready to taxi',
   taxiing: 'Taxiing',
   'holding-short': 'Holding short',
 };
