@@ -122,7 +122,7 @@ export function measureRoute(input: readonly RouteSegment[]): MeasuredRoute {
           POSITION_TOLERANCE_METRES) {
         throw new RangeError('Route segments must have connected endpoints.');
       }
-      const turn = heading(previous, 1) - heading(measured, 0);
+      const turn = getSegmentHeading(previous, 1) - getSegmentHeading(measured, 0);
       if (Math.abs(signedAngle(turn)) > HEADING_TOLERANCE_RADIANS) {
         throw new RangeError('Route segments must have continuous tangents.');
       }
@@ -163,7 +163,7 @@ export function adaptWaypoints(input: readonly Point[]) {
   return { route, waypoints, waypointDistancesMetres: Object.freeze(distances) };
 }
 
-function heading(segment: MeasuredSegment, fraction: number): number {
+export function getSegmentHeading(segment: MeasuredSegment, fraction: number): number {
   return segment.kind === 'straight'
     ? Math.atan2(segment.end.y - segment.start.y, segment.end.x - segment.start.x)
     : signedAngle(segment.startAngleRadians + segment.sweepRadians * fraction +
@@ -177,7 +177,7 @@ export function sampleRoute(route: MeasuredRoute, progressMetres: number) {
   const segment = route.segments.find(({ endProgressMetres }) => progressMetres < endProgressMetres);
   if (!segment) {
     const last = route.segments.at(-1);
-    return { position: route.destination, headingRadians: last ? heading(last, 1) : 0, segment: null };
+    return { position: route.destination, headingRadians: last ? getSegmentHeading(last, 1) : 0, segment: null };
   }
   const fraction = (progressMetres - segment.startProgressMetres) /
     (segment.endProgressMetres - segment.startProgressMetres);
@@ -189,5 +189,5 @@ export function sampleRoute(route: MeasuredRoute, progressMetres: number) {
       y: segment.start.y + (segment.end.y - segment.start.y) * fraction,
     })
     : onCircle(segment.centre, segment.radiusMetres, segment.startAngleRadians + segment.sweepRadians * fraction);
-  return { position, headingRadians: heading(segment, fraction), segment };
+  return { position, headingRadians: getSegmentHeading(segment, fraction), segment };
 }

@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
+import { referenceTaxiRoute as reference } from '../src/scenarios/holdingApproach';
 import { advanceSimulation, createSimulation, getElapsedTimeMs } from '../src/simulation/engine';
 import { measureRoute, sampleRoute } from '../src/simulation/route';
-import type { Point, RouteSegment, SegmentSimulationConfig } from '../src/simulation/types';
+import type { Point, RouteSegment } from '../src/simulation/types';
 
 const quarterTurn = Math.PI / 2;
 
@@ -12,20 +13,6 @@ function straight(id: string, start: Point, end: Point, speedLimitMetresPerSecon
 function arc(id: string, centre: Point, startAngleRadians: number, sweepRadians: number): RouteSegment {
   return { id, kind: 'arc', centre, radiusMetres: 30, startAngleRadians, sweepRadians, speedLimitMetresPerSecond: 4 };
 }
-
-const reference: SegmentSimulationConfig = {
-  segments: [
-    straight('S1', { x: 400, y: 520 }, { x: 400, y: 330 }),
-    arc('S2', { x: 430, y: 330 }, Math.PI, quarterTurn),
-    straight('S3', { x: 430, y: 300 }, { x: 770, y: 300 }),
-    arc('S4', { x: 770, y: 270 }, quarterTurn, -quarterTurn),
-    straight('S5', { x: 800, y: 270 }, { x: 800, y: 120 }),
-  ],
-  initialSpeedMetresPerSecond: 0,
-  accelerationMetresPerSecondSquared: 0.5,
-  brakingDecelerationMetresPerSecondSquared: 0.75,
-  timeStepMs: 100,
-};
 
 function close(actual: number, expected: number) {
   expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1e-9);

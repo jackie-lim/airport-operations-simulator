@@ -1,3 +1,4 @@
+import { validateHoldingRoute } from './holding';
 import { createAircraft, moveAircraft } from './movement';
 import { adaptWaypoints, measureRoute } from './route';
 import { planSpeeds } from './speedPlan';
@@ -38,13 +39,18 @@ export function createSimulation(input: SimulationConfig): SimulationState {
   };
   if ('segments' in input) {
     const route = measureRoute(input.segments);
-    const config = Object.freeze({ ...movement, segments: route.segments });
+    const holding = input.holding === undefined ? undefined : validateHoldingRoute(route, input.holding);
+    const config = Object.freeze({ ...movement, segments: route.segments, ...(holding && { holding }) });
     const speedPlan = planSpeeds(route, config);
     return Object.freeze({
-      tick: 0, config, route, speedPlan, aircraft: createAircraft(route, initialSpeedMetresPerSecond, true),
+      tick: 0, config, route, speedPlan,
+      aircraft: createAircraft(route, initialSpeedMetresPerSecond, true, holding !== undefined),
     });
   }
 
+  if ('holding' in input) {
+    throw new RangeError('A holding route requires straight or arc segments and a speed plan.');
+  }
   const { targetSpeedMetresPerSecond } = input;
   if (!Number.isFinite(targetSpeedMetresPerSecond) || targetSpeedMetresPerSecond < 0) {
     throw new RangeError('Target speed must be a finite non-negative number of metres per second.');
@@ -88,7 +94,7 @@ export function advanceSimulation(state: SimulationState, tickCount = 1): Simula
         aircraft.groundSpeedMetresPerSecond === 0)) {
       break;
     }
-    const next = moveAircraft(aircraft, config, route, speedPlan);
+    const next = moveAircraft(aircraft, config, route, speedPlan, (tick + 1) * timeStepMs);
     // An unchanged state repeats under the same fixed inputs.
     if (next === aircraft) {
       break;

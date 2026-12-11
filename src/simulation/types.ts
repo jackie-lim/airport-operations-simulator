@@ -1,9 +1,31 @@
 import type { MeasuredRoute } from './route';
-import type { SpeedPhase } from './speedPlan';
+import type { SpeedPhase, SpeedPhaseCursor } from './speedPlan';
 
 export interface Point {
   readonly x: number;
   readonly y: number;
+}
+
+export interface AircraftPose {
+  readonly position: Point;
+  // Signed angle in radians, clockwise from positive x in the y-down world.
+  readonly headingRadians: number;
+}
+
+export interface AircraftDimensions {
+  readonly lengthMetres: number;
+  readonly wingspanMetres: number;
+}
+
+export interface HoldingBoundary {
+  readonly yMetres: number;
+  readonly approachSide: 'increasing-y' | 'decreasing-y';
+}
+
+export interface HoldingConfig {
+  readonly aircraftDimensions: AircraftDimensions;
+  readonly boundary: HoldingBoundary;
+  readonly minimumClearanceMetres: number;
 }
 
 interface Segment {
@@ -36,27 +58,28 @@ export interface WaypointSimulationConfig extends MovementConfig {
 
 export interface SegmentSimulationConfig extends MovementConfig {
   readonly segments: readonly RouteSegment[];
+  readonly holding?: HoldingConfig;
 }
 
 export type SimulationConfig = WaypointSimulationConfig | SegmentSimulationConfig;
 
-export interface AircraftState {
+export type AircraftOperationalState = 'at-stand' | 'taxiing' | 'holding-short';
+
+export interface AircraftState extends AircraftPose {
   readonly id: string;
-  readonly position: Point;
-  // Signed angle in radians, clockwise from positive x in the y-down world.
-  readonly headingRadians: number;
   readonly groundSpeedMetresPerSecond: number;
   readonly routeProgressMetres: number;
   // One-based active segment on a typed route, original waypoint index on a legacy route.
   // Null means the aircraft has arrived.
   readonly nextWaypointIndex: number | null;
   readonly segmentId?: string | null;
-  readonly phase?: Readonly<{ index: number; elapsedMs: number }>;
+  readonly phase?: SpeedPhaseCursor;
+  readonly operationalState?: AircraftOperationalState;
 }
 
 export interface SimulationState<Config extends SimulationConfig = SimulationConfig> {
   readonly tick: number;
-  readonly config: Required<Config>;
+  readonly config: Config & { readonly timeStepMs: number };
   readonly route: MeasuredRoute;
   readonly speedPlan: readonly SpeedPhase[] | null;
   readonly aircraft: AircraftState;

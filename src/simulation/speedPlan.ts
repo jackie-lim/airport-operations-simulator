@@ -4,6 +4,10 @@ import type { SegmentSimulationConfig } from './types';
 
 // Allow roundoff from measuring distance, calculating speeds and integrating a phase.
 const PHASE_ROUNDING_TOLERANCE = 8 * Number.EPSILON;
+// With unit roundoff u = EPSILON / 2, phase duration arithmetic contributes about
+// 4u to the sum of positive durations, compensated summation about 2u, and the
+// tick-time product about 1u. Round the budget to 8u on the cumulative clock scale.
+const TIME_ROUNDING_TOLERANCE = 4 * Number.EPSILON;
 
 export interface SpeedPhase {
   readonly startProgressMetres: number;
@@ -12,6 +16,13 @@ export interface SpeedPhase {
   readonly endSpeed: number;
   readonly durationMs: number;
   readonly rateMagnitude: number;
+  // Cumulative planned time from tick zero.
+  readonly endTimeMs: number;
+}
+
+export interface SpeedPhaseCursor {
+  readonly index: number;
+  readonly elapsedMs: number;
 }
 
 function integratePhase(phase: SpeedPhase, elapsedMs: number) {
@@ -31,7 +42,8 @@ export function planSpeeds(route: MeasuredRoute, config: SegmentSimulationConfig
 
   // Work backward in squared speed: each restriction permits b * 2 * distance more at entry.
   const exitCaps: number[] = [];
-  let entryCap = Infinity;
+  // A holding route has a zero-speed exit at the final segment.
+  let entryCap = config.holding ? 0 : Infinity;
   for (let index = route.segments.length - 1; index >= 0; index -= 1) {
     const { startProgressMetres, endProgressMetres } = route.segments[index];
     const lengthMetres = endProgressMetres - startProgressMetres;
@@ -53,6 +65,8 @@ export function planSpeeds(route: MeasuredRoute, config: SegmentSimulationConfig
   let startSpeed = initialSpeed;
   let entrySquared = initialSpeed ** 2;
   let startProgressMetres = 0;
+  let cumulativeTimeMs = 0;
+  let timeRoundingMs = 0;
   function addPhase(endProgressMetres: number, endSpeed: number) {
     const distance = endProgressMetres - startProgressMetres;
     if (distance === 0 && startSpeed === endSpeed) {
@@ -69,7 +83,12 @@ export function planSpeeds(route: MeasuredRoute, config: SegmentSimulationConfig
       ? config.accelerationMetresPerSecondSquared
       : config.brakingDecelerationMetresPerSecondSquared;
     const rateMagnitude = Math.min(rateLimit, Math.abs(speedChange) / durationSeconds);
-    const phase = { startProgressMetres, endProgressMetres, startSpeed, endSpeed, durationMs, rateMagnitude };
+    // Keep the low-order part of each addition for the next cumulative boundary.
+    const adjustedDurationMs = durationMs - timeRoundingMs;
+    const endTimeMs = cumulativeTimeMs + adjustedDurationMs;
+    timeRoundingMs = Number.isFinite(endTimeMs) ? (endTimeMs - cumulativeTimeMs) - adjustedDurationMs : 0;
+    cumulativeTimeMs = endTimeMs;
+    const phase = { startProgressMetres, endProgressMetres, startSpeed, endSpeed, durationMs, rateMagnitude, endTimeMs };
     const integrated = integratePhase(phase, durationMs);
     if (!(Math.abs(integrated.speedMetresPerSecond - endSpeed) <=
           PHASE_ROUNDING_TOLERANCE * Math.max(startSpeed, endSpeed)) ||
@@ -141,17 +160,17 @@ function adjacentProgress(progress: number, direction: -1n | 1n): number {
 
 export function advanceSpeedPlan(
   phases: readonly SpeedPhase[],
-  { index, elapsedMs }: { index: number; elapsedMs: number },
-  config: Required<SegmentSimulationConfig>,
+  { index }: SpeedPhaseCursor,
+  movementElapsedMs: number,
 ) {
-  let remainingMs = config.timeStepMs;
   while (index < phases.length) {
     const phase = phases[index];
-    const untilEnd = phase.durationMs - elapsedMs;
-    if (remainingMs < untilEnd && elapsedMs + remainingMs < phase.durationMs) {
-      elapsedMs += remainingMs;
-      // Evaluate from the immutable phase anchor to avoid accumulating integration error
-      // across ticks. The sequential cursor supplies elapsed time within this phase.
+    const timeAfterEnd = movementElapsedMs - phase.endTimeMs;
+    if (timeAfterEnd < -TIME_ROUNDING_TOLERANCE * movementElapsedMs) {
+      const startTimeMs = phases[index - 1]?.endTimeMs ?? 0;
+      // Recompute local time from the tick and phase anchor, including all time
+      // beyond any boundaries crossed this tick.
+      const elapsedMs = Math.max(0, movementElapsedMs - startTimeMs);
       const step = integratePhase(phase, elapsedMs);
       const progress = phase.startProgressMetres + step.distanceMetres;
       // Keep the outgoing segment inactive until all of this phase's time is consumed.
@@ -162,14 +181,13 @@ export function advanceSpeedPlan(
       };
     }
 
-    remainingMs = Math.max(0, remainingMs - untilEnd);
     index += 1;
-    elapsedMs = 0;
-    if (remainingMs === 0 || index === phases.length) {
+    // A boundary reached within roundoff advances the cursor with zero residual time.
+    if (timeAfterEnd <= 0 || index === phases.length) {
       return {
         progress: phase.endProgressMetres,
         speed: phase.endSpeed,
-        phase: Object.freeze({ index, elapsedMs }),
+        phase: Object.freeze({ index, elapsedMs: 0 }),
       };
     }
   }

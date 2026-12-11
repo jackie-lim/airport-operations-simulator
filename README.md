@@ -13,7 +13,7 @@ The airport geometry, constant 10 m/s speed and instantaneous turn are illustrat
 
 The historical v0.1 acceptance record lists AC01–AC15 as satisfied and records that AC16 clean-checkout verification was deferred until development environment setup on Lantern. [v0.1 acceptance record](docs/v0.1-acceptance.md)
 
-The current v0.2A Increment 3 engine follows connected straight and circular-arc segments and plans braking before lower speed limits. The browser still uses the constant-speed scenario as a transitional regression reference. Progressive stopping at the holding position, operational states, route-aware rendering interpolation, and the operational interface redesign remain outstanding for v0.2A acceptance.
+The v0.2A Increment 4 engine adds progressive braking to a holding position, continuous footprint clearance checks and the At stand → Taxiing → Holding short lifecycle. The holding approach is an engineering scenario available through the simulation engine. The browser uses the original constant-speed scenario as a transitional regression reference. [v0.2A acceptance record](docs/v0.2A-acceptance.md)
 
 ## Technology Stack
 
@@ -119,13 +119,13 @@ arrived.aircraft.nextWaypointIndex; // null (arrived)
 
 The integer tick is the authoritative clock. `advanceSimulation` advances one tick by default or a requested number of ticks synchronously. It returns a frozen snapshot and preserves previous states. A request for zero ticks returns the same snapshot. Call `createSimulation` again with the same configuration to restart.
 
-The frozen aircraft state carries a stable `id` across ticks and resets, its world position in metres, its heading, its current ground speed (`aircraft.groundSpeedMetresPerSecond`), its cumulative route progress in metres, and its next-waypoint cursor. Each movement transition uses the previous snapshot's speed and progress. The frozen configuration owns the route, supplies the initial speed at creation, and supplies a fixed target speed for all ticks on the route.
+The frozen aircraft state carries a stable `id` across ticks and resets, its world position in metres, its heading, its current ground speed (`aircraft.groundSpeedMetresPerSecond`), its cumulative route progress in metres, and its next-waypoint cursor. Each movement transition uses the previous snapshot's speed and progress. The frozen configuration owns the route and supplies the initial speed at creation. Waypoint configurations also supply a fixed target speed for movement along the route.
 
 Heading is a signed angle in radians from `Math.atan2`, measured clockwise from positive `x` in the world where positive `y` points down. It follows the first non-zero segment at the start and the outgoing non-zero segment at an exact intermediate waypoint. At arrival it follows the final non-zero segment. A route of zero total length starts at its destination with heading zero.
 
 The transitional waypoint adapter preserves the original waypoint indices and allows its right-angle joins. Each waypoint tick integrates speed and adds displacement to cumulative route progress. A batch runs the same transitions in the same order as individual ticks. After arrival, or when a waypoint transition leaves the aircraft unchanged under its fixed configuration, the remaining ticks advance only the clock.
 
-Arrival clamps progress to the route length, takes the exact final waypoint, sets speed instantly to zero, and clears the cursor. This is transitional destination handling. Choosing when to brake and stopping progressively at the holding position require route-aware speed planning.
+The transitional waypoint fixture clamps progress to the route length, takes the exact final waypoint, sets speed instantly to zero, and clears the cursor. A holding route requires explicit segments and uses the speed plan to reach its destination at zero speed.
 
 ### Kinematic Configuration and Integration
 
@@ -153,9 +153,11 @@ The planner walks backward to propagate later restrictions. For a segment of len
 
 Phase duration is distance divided by mean endpoint speed. This stays accurate when the change in speed is close to floating-point resolution. The planner derives the phase rate from that duration and caps its magnitude at the configured rate. It verifies at creation that integrating the phase reaches the planned speed and distance within eight times machine epsilon, scaled by the larger endpoint speed and the phase distance respectively. This rejects a phase whose bounded rate and duration cannot reproduce its endpoint to floating-point precision.
 
-Each tick consumes time across as many phase boundaries as it reaches. The phase cursor carries elapsed time forward from the previous snapshot. The same longitudinal calculation used by the waypoint adapter evaluates a partial phase from its immutable starting speed and position along the route. At phase boundaries the engine takes the validated speed and progress and uses the remaining time in the next phase. Geometry sampling then converts progress to position and tangent. Endpoint arrival still sets speed to zero immediately. Progressive holding-position braking is planned for Increment 4.
+Each tick consumes time across as many phase boundaries as it reaches. The phase cursor carries elapsed time forward from the previous snapshot. The same longitudinal calculation used by the waypoint adapter evaluates a partial phase from its immutable starting speed and position along the route. At phase boundaries the engine takes the validated speed and progress and uses the remaining time in the next phase. Geometry sampling then converts progress to position and tangent. Segment configurations without holding retain the immediate endpoint stop for the Increment 3 regression.
 
-The five-segment engineering fixture uses 190 m, two 30 m radius quarter circles, a 340 m straight between the arcs and a 150 m final straight. With 8 m/s straight limits, 4 m/s arc limits, 0.5 m/s² acceleration and 0.75 m/s² braking, 0→8 m/s requires 64 m, 4→8 m/s requires 48 m and 8→4 m/s requires 32 m. The first and middle straights therefore leave 94 m and 260 m of cruising distance, respectively. The reference geometry is used for engineering verification. The public browser layout continues to use the original scenario.
+The five-segment engineering fixture uses 190 m, two 30 m radius quarter circles, a 340 m straight between the arcs and a 150 m final straight. With 8 m/s straight limits, 4 m/s arc limits, 0.5 m/s² acceleration and 0.75 m/s² braking, 0→8 m/s requires 64 m, 4→8 m/s requires 48 m and 8→4 m/s requires 32 m. The first and middle straights therefore leave 94 m and 260 m of cruising distance, respectively.
+
+Pass `referenceHoldingApproach` from `src/scenarios/holdingApproach.ts` to `createSimulation` to run the same route with a 38 m × 36 m oriented footprint and a 5 m minimum clearance from the horizontal boundary at `y = 96 m`. On a segmented configuration, `holding` defines the dimensions, boundary, permitted side and minimum clearance and sets the final speed constraint to zero. The engine checks the continuous footprint sweep at creation and publishes the aircraft's `operationalState` on holding-route snapshots. The reference comes to rest at `(800, 120)` in about 128.562 s. At the default step, tick 1286 is the first Holding short snapshot. [v0.2A acceptance record](docs/v0.2A-acceptance.md)
 
 ### Numerical Behaviour
 
