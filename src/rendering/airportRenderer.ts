@@ -70,9 +70,33 @@ export function renderAirport(
     { x: taxiwayCentre + 12, y: standCentre + 12 },
   ], '#f2c55c', 2);
 
-  const { aircraft, config: { waypoints } } = snapshot;
-  strokePath(waypoints, '#14252c', 8);
-  strokePath(waypoints, '#75e4fa', 4, [9, 6]);
+  const { aircraft, config, route } = snapshot;
+  if ('waypoints' in config) {
+    strokePath(config.waypoints, '#14252c', 8);
+    strokePath(config.waypoints, '#75e4fa', 4, [9, 6]);
+  } else {
+    const start = worldToScreen(route.segments[0].start, transform);
+    context.beginPath();
+    context.moveTo(start.x, start.y);
+    for (const segment of route.segments) {
+      if (segment.kind === 'arc') {
+        const centre = worldToScreen(segment.centre, transform);
+        context.arc(centre.x, centre.y, segment.radiusMetres * transform.scale,
+          segment.startAngleRadians, segment.startAngleRadians + segment.sweepRadians, segment.sweepRadians < 0);
+      } else {
+        const end = worldToScreen(segment.end, transform);
+        context.lineTo(end.x, end.y);
+      }
+    }
+    context.strokeStyle = '#14252c';
+    context.lineWidth = 8;
+    context.setLineDash([]);
+    context.stroke();
+    context.strokeStyle = '#75e4fa';
+    context.lineWidth = 4;
+    context.setLineDash([9, 6]);
+    context.stroke();
+  }
 
   const position = worldToScreen(aircraft.position, transform);
   // The silhouette points along +x before rotation.

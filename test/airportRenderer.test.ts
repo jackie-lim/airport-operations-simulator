@@ -6,6 +6,15 @@ import { syntheticAirport, type AirportSurface } from '../src/scenarios/syntheti
 import { advanceSimulation, createSimulation } from '../src/simulation/engine';
 import type { Point } from '../src/simulation/types';
 
+function canvasContext() {
+  return {
+    canvas: { width: 960, height: 480 },
+    save: vi.fn(), restore: vi.fn(), fillRect: vi.fn(), fill: vi.fn(),
+    beginPath: vi.fn(), closePath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(),
+    arc: vi.fn(), setLineDash: vi.fn(), stroke: vi.fn(), translate: vi.fn(), rotate: vi.fn(),
+  };
+}
+
 function contains({ x, y, width, height }: AirportSurface, point: Point): boolean {
   return point.x >= x && point.x <= x + width && point.y >= y && point.y <= y + height;
 }
@@ -34,12 +43,7 @@ test.each([
   { route: 'original route', repeatDestination: false },
   { route: 'route with a repeated destination', repeatDestination: true },
 ])('draws immutable snapshots on the $route', ({ repeatDestination }) => {
-  const context = {
-    canvas: { width: 960, height: 480 },
-    save: vi.fn(), restore: vi.fn(), fillRect: vi.fn(), fill: vi.fn(),
-    beginPath: vi.fn(), closePath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(),
-    setLineDash: vi.fn(), stroke: vi.fn(), translate: vi.fn(), rotate: vi.fn(),
-  };
+  const context = canvasContext();
   const { simulation } = syntheticAirport;
   const waypoints = simulation.waypoints;
   const initial = createSimulation(repeatDestination
@@ -84,4 +88,29 @@ test.each([
   expect(context.save).toHaveBeenCalledTimes(frames.length);
   expect(context.restore).toHaveBeenCalledTimes(frames.length);
   expect(frames).toStrictEqual(before);
+});
+
+test('draws arcs in both directions and uses the aircraft’s sampled tangent', () => {
+  const context = canvasContext();
+  const limit = { speedLimitMetresPerSecond: 4 };
+  const initial = createSimulation({
+    initialSpeedMetresPerSecond: 4,
+    accelerationMetresPerSecondSquared: 0.5,
+    brakingDecelerationMetresPerSecondSquared: 0.75,
+    timeStepMs: 1_000,
+    segments: [
+      { ...limit, id: 'cw', kind: 'arc', centre: { x: 430, y: 244 }, radiusMetres: 30,
+        startAngleRadians: Math.PI, sweepRadians: Math.PI / 2 },
+      { ...limit, id: 'straight', kind: 'straight', start: { x: 430, y: 214 }, end: { x: 470, y: 214 } },
+      { ...limit, id: 'ccw', kind: 'arc', centre: { x: 470, y: 184 }, radiusMetres: 30,
+        startAngleRadians: Math.PI / 2, sweepRadians: -Math.PI / 2 },
+    ],
+  });
+  const snapshot = advanceSimulation(initial);
+  renderAirport(context as unknown as CanvasRenderingContext2D, syntheticAirport, snapshot);
+  expect(context.arc.mock.calls).toEqual([
+    [expect.any(Number), expect.any(Number), expect.closeTo(32.4), Math.PI, 1.5 * Math.PI, false],
+    [expect.any(Number), expect.any(Number), expect.closeTo(32.4), Math.PI / 2, 0, true],
+  ]);
+  expect(context.rotate).toHaveBeenCalledExactlyOnceWith(snapshot.aircraft.headingRadians);
 });

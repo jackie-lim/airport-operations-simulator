@@ -1,26 +1,25 @@
-import { createAircraft, measureWaypointDistances, moveAircraft } from './movement';
-import type { SimulationConfig, SimulationState } from './types';
+import { createAircraft, moveAircraft } from './movement';
+import { adaptWaypoints, measureRoute } from './route';
+import { planSpeeds } from './speedPlan';
+import type { SimulationConfig, SimulationState, WaypointSimulationConfig, WaypointSimulationState } from './types';
 
 const DEFAULT_TIME_STEP_MS = 100;
 
-export function createSimulation({
-  waypoints,
-  initialSpeedMetresPerSecond,
-  targetSpeedMetresPerSecond,
-  accelerationMetresPerSecondSquared,
-  brakingDecelerationMetresPerSecondSquared,
-  timeStepMs = DEFAULT_TIME_STEP_MS,
-}: SimulationConfig): SimulationState {
+export function createSimulation(config: WaypointSimulationConfig): WaypointSimulationState;
+export function createSimulation(config: SimulationConfig): SimulationState;
+export function createSimulation(input: SimulationConfig): SimulationState {
+  const {
+    initialSpeedMetresPerSecond,
+    accelerationMetresPerSecondSquared,
+    brakingDecelerationMetresPerSecondSquared,
+    timeStepMs = DEFAULT_TIME_STEP_MS,
+  } = input;
   if (!Number.isFinite(timeStepMs) || timeStepMs <= 0) {
     throw new RangeError('Time step must be a finite positive number of milliseconds.');
   }
 
   if (!Number.isFinite(initialSpeedMetresPerSecond) || initialSpeedMetresPerSecond < 0) {
     throw new RangeError('Initial speed must be a finite non-negative number of metres per second.');
-  }
-
-  if (!Number.isFinite(targetSpeedMetresPerSecond) || targetSpeedMetresPerSecond < 0) {
-    throw new RangeError('Target speed must be a finite non-negative number of metres per second.');
   }
 
   if (!Number.isFinite(accelerationMetresPerSecondSquared) || accelerationMetresPerSecondSquared <= 0) {
@@ -31,34 +30,30 @@ export function createSimulation({
     throw new RangeError('Braking deceleration must be a finite positive number of metres per second squared.');
   }
 
-  if (!Array.isArray(waypoints) || waypoints.length === 0) {
-    throw new RangeError('Path must contain at least one waypoint.');
+  const movement = {
+    initialSpeedMetresPerSecond,
+    accelerationMetresPerSecondSquared,
+    brakingDecelerationMetresPerSecondSquared,
+    timeStepMs,
+  };
+  if ('segments' in input) {
+    const route = measureRoute(input.segments);
+    const config = Object.freeze({ ...movement, segments: route.segments });
+    const speedPlan = planSpeeds(route, config);
+    return Object.freeze({
+      tick: 0, config, route, speedPlan, aircraft: createAircraft(route, initialSpeedMetresPerSecond, true),
+    });
   }
 
-  const path = Object.freeze(Array.from(waypoints, (point) => {
-    const x = point?.x;
-    const y = point?.y;
-    if (!Number.isFinite(x) || !Number.isFinite(y)) {
-      throw new RangeError('Waypoints must have finite coordinates.');
-    }
-
-    return Object.freeze({ x, y });
-  }));
-  const waypointDistancesMetres = measureWaypointDistances(path);
-  const aircraft = createAircraft(path, waypointDistancesMetres, initialSpeedMetresPerSecond);
-
+  const { targetSpeedMetresPerSecond } = input;
+  if (!Number.isFinite(targetSpeedMetresPerSecond) || targetSpeedMetresPerSecond < 0) {
+    throw new RangeError('Target speed must be a finite non-negative number of metres per second.');
+  }
+  const { route, waypoints, waypointDistancesMetres } = adaptWaypoints(input.waypoints);
+  const config = Object.freeze({ ...movement, waypoints, targetSpeedMetresPerSecond });
   return Object.freeze({
-    tick: 0,
-    config: Object.freeze({
-      waypoints: path,
-      initialSpeedMetresPerSecond,
-      targetSpeedMetresPerSecond,
-      accelerationMetresPerSecondSquared,
-      brakingDecelerationMetresPerSecondSquared,
-      timeStepMs,
-    }),
-    waypointDistancesMetres,
-    aircraft,
+    tick: 0, config, route, speedPlan: null, waypointDistancesMetres,
+    aircraft: createAircraft(route, initialSpeedMetresPerSecond, false),
   });
 }
 
@@ -66,13 +61,16 @@ export function getElapsedTimeMs(state: SimulationState): number {
   return state.tick * state.config.timeStepMs;
 }
 
+export function advanceSimulation(state: WaypointSimulationState, tickCount?: number): WaypointSimulationState;
+export function advanceSimulation(state: SimulationState, tickCount?: number): SimulationState;
 export function advanceSimulation(state: SimulationState, tickCount = 1): SimulationState {
   if (!Number.isSafeInteger(tickCount) || tickCount < 0) {
     throw new RangeError('Tick count must be a non-negative safe integer.');
   }
 
   const finalTick = state.tick + tickCount;
-  const { timeStepMs, targetSpeedMetresPerSecond } = state.config;
+  const { config, route, speedPlan } = state;
+  const { timeStepMs } = config;
   const elapsedMs = finalTick * timeStepMs;
   if (!Number.isSafeInteger(finalTick) || !Number.isFinite(elapsedMs)) {
     throw new RangeError('Requested simulation time is out of range.');
@@ -86,10 +84,16 @@ export function advanceSimulation(state: SimulationState, tickCount = 1): Simula
   for (let tick = state.tick; tick < finalTick; tick += 1) {
     // Arrival or a stationary aircraft with a zero target leaves only clock ticks.
     if (aircraft.nextWaypointIndex === null ||
-      (aircraft.groundSpeedMetresPerSecond === 0 && targetSpeedMetresPerSecond === 0)) {
+      ('targetSpeedMetresPerSecond' in config && config.targetSpeedMetresPerSecond === 0 &&
+        aircraft.groundSpeedMetresPerSecond === 0)) {
       break;
     }
-    aircraft = moveAircraft(aircraft, state.config, state.waypointDistancesMetres);
+    const next = moveAircraft(aircraft, config, route, speedPlan);
+    // An unchanged state repeats under the same fixed inputs.
+    if (next === aircraft) {
+      break;
+    }
+    aircraft = next;
   }
 
   return Object.freeze({ ...state, tick: finalTick, aircraft });

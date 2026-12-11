@@ -19,7 +19,7 @@ const runway = { x: 0, y: 0, width: 800, height: 48 };
 const taxiway = { x: 464, y: 24, width: 32, height: 200 };
 const stand = { x: 440, y: 208, width: 80, height: 72 };
 
-export const syntheticAirport: AirportScenario = {
+export const syntheticAirport = {
   runway,
   taxiway,
   stand,
@@ -35,4 +35,4 @@ export const syntheticAirport: AirportScenario = {
     brakingDecelerationMetresPerSecondSquared: 0.75,
     timeStepMs: 100,
   },
-};
+} as const satisfies AirportScenario;
