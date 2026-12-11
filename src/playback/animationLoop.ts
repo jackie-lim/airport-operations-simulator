@@ -26,11 +26,8 @@ export function createAnimationLoop(
         }
 
         pendingFrame = null;
-        const previousSnapshot = playback.snapshot;
         playback.update(scheduler.now());
-        if (playback.snapshot !== previousSnapshot) {
-          present();
-        }
+        present();
         scheduleFrame();
       }),
     };
@@ -38,8 +35,8 @@ export function createAnimationLoop(
   }
 
   function dispatch(command: PlaybackCommand) {
-    const previousSnapshot = playback.snapshot;
     const previousStatus = playback.status;
+    const wasCatchingUp = playback.catchingUp;
     playback.dispatch(command, scheduler.now());
 
     if (playback.status !== 'running' && pendingFrame !== null) {
@@ -48,7 +45,7 @@ export function createAnimationLoop(
       scheduler.cancelFrame(id);
     }
 
-    if (playback.snapshot !== previousSnapshot || playback.status !== previousStatus) {
+    if (playback.status !== previousStatus || playback.catchingUp !== wasCatchingUp) {
       present();
     }
     scheduleFrame();

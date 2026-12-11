@@ -1,8 +1,9 @@
 import { createAnimationLoop } from './playback/animationLoop';
 import { createPlaybackController, type PlaybackCommand } from './playback/controller';
-import { renderAirport } from './rendering/airportRenderer';
-import { syntheticAirport } from './scenarios/syntheticAirport';
+import { renderHoldingApproach } from './rendering/airportRenderer';
+import { referenceHoldingApproach } from './scenarios/holdingApproach';
 import { getElapsedTimeMs } from './simulation/engine';
+import type { AircraftOperationalState } from './simulation/types';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#airport');
 const context = canvas?.getContext('2d') ?? null;
@@ -22,8 +23,13 @@ if (context === null && renderStatus !== null) {
   renderStatus.textContent = 'The airport view requires Canvas 2D. Playback controls and readouts are still available.';
 }
 
-const playback = createPlaybackController(syntheticAirport.simulation);
+const playback = createPlaybackController(referenceHoldingApproach);
 const statusLabels = { ready: 'Ready', running: 'Running', paused: 'Paused' };
+const aircraftLabels: Record<AircraftOperationalState, string> = {
+  'at-stand': 'At stand',
+  taxiing: 'Taxiing',
+  'holding-short': 'Holding short',
+};
 
 function setText(element: Element | null, text: string) {
   if (element !== null && element.textContent !== text) {
@@ -39,20 +45,21 @@ function setControlAvailability(button: HTMLButtonElement | null, available: boo
 }
 
 function present() {
-  const { snapshot, status } = playback;
+  const { snapshot, status, presentation, catchingUp, outstandingTicks } = playback;
   if (context !== null) {
-    renderAirport(context, syntheticAirport, snapshot);
+    renderHoldingApproach(context, snapshot.route, referenceHoldingApproach.holding.boundary, presentation.aircraft);
   }
   setText(elapsedTime, `${(getElapsedTimeMs(snapshot) / 1_000).toFixed(1)} s`);
-  setText(playbackStatus, statusLabels[status]);
+  setText(playbackStatus, catchingUp ? 'Catching up'
+    : status === 'paused' && outstandingTicks > 0 ? 'Paused (ticks pending)' : statusLabels[status]);
   setText(start, status === 'paused' ? 'Resume' : 'Start');
   setControlAvailability(start, status !== 'running');
   setControlAvailability(pause, status === 'running');
   setControlAvailability(reset, status !== 'ready');
-  const routeStatus = snapshot.aircraft.nextWaypointIndex === null
-    ? 'Arrived'
-    : snapshot.tick === 0 ? 'At stand' : 'En route';
-  setText(aircraftStatus, routeStatus);
+  const { operationalState } = snapshot.aircraft;
+  if (operationalState !== undefined) {
+    setText(aircraftStatus, aircraftLabels[operationalState]);
+  }
 }
 
 const loop = createAnimationLoop(playback, {

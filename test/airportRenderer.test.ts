@@ -1,7 +1,9 @@
 // @vitest-environment node
 
 import { expect, test, vi } from 'vitest';
-import { renderAirport } from '../src/rendering/airportRenderer';
+import { createPlaybackController } from '../src/playback/controller';
+import { renderAirport, renderHoldingApproach } from '../src/rendering/airportRenderer';
+import { referenceHoldingApproach } from '../src/scenarios/holdingApproach';
 import { syntheticAirport, type AirportSurface } from '../src/scenarios/syntheticAirport';
 import { advanceSimulation, createSimulation } from '../src/simulation/engine';
 import type { Point } from '../src/simulation/types';
@@ -113,4 +115,36 @@ test('draws arcs in both directions and uses the aircraft’s sampled tangent', 
     [expect.any(Number), expect.any(Number), expect.closeTo(32.4), Math.PI / 2, 0, true],
   ]);
   expect(context.rotate).toHaveBeenCalledExactlyOnceWith(snapshot.aircraft.headingRadians);
+});
+
+test('draws the reference route and holding boundary with the intermediate pose supplied by playback', () => {
+  const context = canvasContext();
+  const playback = createPlaybackController(referenceHoldingApproach, {
+    maxTicksPerFrame: 500, processingNow: () => 0,
+  });
+  playback.dispatch('start', 0);
+  playback.update(40_025);
+  const { snapshot, presentation } = playback;
+  expect(snapshot.aircraft.segmentId).toBe('S2');
+  expect(presentation.alpha).toBe(0.25);
+  expect(presentation.aircraft.headingRadians).not.toBe(snapshot.aircraft.headingRadians);
+  renderHoldingApproach(context as unknown as CanvasRenderingContext2D,
+    snapshot.route, referenceHoldingApproach.holding.boundary, presentation.aircraft);
+
+  // The 424 m vertical span projects to 384 px. The boundary starts at the upper padding.
+  const scale = 384 / 424;
+  const left = (960 - 400 * scale) / 2;
+  expect(context.fillRect.mock.calls).toEqual([[0, 0, 960, 480]]);
+  expect(context.moveTo).toHaveBeenNthCalledWith(1, expect.closeTo(left), 48);
+  expect(context.lineTo).toHaveBeenNthCalledWith(1, expect.closeTo(left + 400 * scale), 48);
+  expect(context.arc.mock.calls).toEqual([
+    [expect.any(Number), expect.any(Number), expect.closeTo(30 * scale), Math.PI, 1.5 * Math.PI, false],
+    [expect.any(Number), expect.any(Number), expect.closeTo(30 * scale), Math.PI / 2, 0, true],
+  ]);
+  const { x, y } = presentation.aircraft.position;
+  expect(context.translate).toHaveBeenCalledExactlyOnceWith(
+    expect.closeTo(left + (x - 400) * scale),
+    expect.closeTo(48 + (y - 96) * scale),
+  );
+  expect(context.rotate).toHaveBeenCalledExactlyOnceWith(presentation.aircraft.headingRadians);
 });

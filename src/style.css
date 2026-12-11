@@ -160,10 +160,6 @@ figcaption {
   overflow: hidden;
 }
 
-.airport-map {
-  position: relative;
-}
-
 canvas {
   display: block;
   width: 100%;
@@ -171,47 +167,28 @@ canvas {
   background: #15352f;
 }
 
-.map-label {
-  position: absolute;
-  padding: 0.0625rem 0.375rem;
-  border: 1px solid #697f90;
-  border-radius: 0.25rem;
-  background: var(--surface);
-  font-size: clamp(0.6875rem, 1.6vw, 0.875rem);
-  font-weight: 650;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-/* Anchor labels beside the projected pavement within the fixed 960 × 480 view. */
-.runway-label {
-  bottom: 82%;
-  left: 5%;
-}
-
-.taxiway-label {
-  top: 47%;
-  left: 63%;
-  translate: 0 -50%;
-}
-
-.stand-label {
-  top: 73.4%;
-  left: 65%;
-  translate: 0 -50%;
-}
-
 figcaption {
   display: flex;
-  align-items: center;
-  gap: 0.625rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
   padding: 0.75rem 1rem;
   border-top: 1px solid var(--border);
 }
 
-.route-key {
+figcaption > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.route-key,
+.boundary-key {
   width: 1.75rem;
   border-top: 4px dashed var(--route);
+}
+
+.boundary-key {
+  border-top: 2px solid #f2c55c;
 }
 
 #render-status {

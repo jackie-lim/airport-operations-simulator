@@ -48,7 +48,7 @@ test('uses the configured step for headless movement and playback of the same sc
   expect(getElapsedTimeMs(longerStep)).toBe(25_000);
   expect(longerStep.aircraft.position).toEqual({ x: 450, y: 24 });
 
-  const playback = createPlaybackController(config);
+  const playback = createPlaybackController(config, { processingNow: () => 0 });
   playback.dispatch('start', 0);
   playback.update(249);
   expect(playback.snapshot.tick).toBe(0);

@@ -13,7 +13,7 @@ The airport geometry, constant 10 m/s speed and instantaneous turn are illustrat
 
 All sixteen v0.1 milestone acceptance criteria (AC01–AC16) are satisfied. The project owner completed C1 clean-checkout verification of tag `v0.1.0` on Lantern on 11 December 2026. The separate real-browser Canvas fallback (B3) and assistive-technology checks remain pending. [v0.1 acceptance record](docs/v0.1-acceptance.md)
 
-The in-development v0.2A feature branch implements aircraft movement through Increment 4. Its engine adds progressive braking to a holding position, continuous footprint clearance checks and the At stand → Taxiing → Holding short lifecycle. The holding approach is an engineering scenario available through the simulation engine. The branch's browser app uses the original constant-speed scenario as a transitional regression reference. [v0.2A acceptance record](docs/v0.2A-acceptance.md)
+The in-development v0.2A feature branch implements aircraft movement through Increment 5. Its local browser view demonstrates the reference holding approach, including route-aware interpolation and bounded catch-up. The engine models progressive braking, continuous footprint clearance and the At stand → Taxiing → Holding short lifecycle. The original constant-speed scenario remains a regression reference. [v0.2A acceptance record](docs/v0.2A-acceptance.md)
 
 ## Technology Stack
 
@@ -36,15 +36,15 @@ npm run check
 npm run dev
 ```
 
-Open the URL printed by Vite. The simulator opens **Ready** at `0.0 s` with the aircraft **At stand**. The dashed cyan line shows the route via the taxiway to the runway.
+Open the URL printed by Vite. The simulator opens **Ready** at `0.0 s` with the aircraft **At stand**. The dashed cyan line shows the curved reference route, and the amber line marks the holding boundary.
 
 | Control | Effect |
 | --- | --- |
-| **Start** / **Resume** | Run at one simulated second per second of active playback. The label changes to **Resume** after pausing. |
-| **Pause** | Freeze the clock and aircraft after processing ticks already due. |
-| **Reset** | Stop playback, return the aircraft to its stand and reset the clock to zero. |
+| **Start** / **Resume** | Accumulate active playback time and process due ticks in animation frames, including any ticks retained from before the pause. |
+| **Pause** | Freeze the completed-tick clock and displayed aircraft pose. Preserve due ticks and fractional active time. |
+| **Reset** | Stop playback, return the aircraft to its stand, reset the clock and clear pending ticks. |
 
-Use Tab or Shift+Tab to move between controls, and Enter or Space to activate one. Controls unavailable in the current state stay in the tab order and ignore activation. At `60.0 s` the aircraft reaches its destination and its status changes to **Arrived**. The clock continues until paused or reset.
+Use Tab or Shift+Tab to move between controls, and Enter or Space to activate one. Controls unavailable in the current state stay in the tab order and ignore activation. At simulation time `128.6 s` the readout changes to **Holding short** and the aircraft remains at the terminal pose. The clock continues until paused or reset. **Catching up** indicates outstanding ticks during playback. Pausing with ticks pending shows **Paused (ticks pending)**.
 
 If the browser cannot create a Canvas 2D context, the page displays a fallback message in place of the airport view and route legend. Playback controls and readouts remain available.
 
@@ -64,21 +64,17 @@ Choose local checks according to the change’s regression risk and run `npm run
 
 ## Architecture and Command Ordering
 
-The simulation engine (`src/simulation/engine.ts`) advances immutable snapshots from the configuration supplied by `src/scenarios/syntheticAirport.ts`. The playback controller and animation loop translate active playback time into engine ticks. The browser entry point (`src/main.ts`) binds controls, supplies the clock and frame scheduler, and passes snapshots to the Canvas renderer (`src/rendering/airportRenderer.ts`).
+The simulation engine advances immutable snapshots at a fixed time step. The playback controller uses a monotonic timestamp to account for active playback time from the start of each running interval. The target tick is active time divided by the fixed step and rounded down. Outstanding ticks are the target minus the number of completed ticks. The elapsed simulation time and aircraft operational state come from the completed authoritative snapshot.
 
-`src/playback/controller.ts` accepts timestamps in milliseconds and exposes the current engine snapshot and playback status. It has no browser dependencies. `src/playback/animationLoop.ts` manages one pending frame request through a scheduler supplied by `src/main.ts`. The browser uses `requestAnimationFrame` to schedule callbacks and samples the same monotonic `performance.now()` clock inside both frame callbacks and button handlers. A command's timestamp is when its handler runs. The browser redraws from the latest snapshot when the tick or playback status changes.
+The animation loop keeps one pending frame while running, cancels it when playback stops and ignores obsolete callbacks. Each frame processes up to 100 ticks and checks a soft 4 ms processing budget between ticks. It always completes the first due tick. Both limits are configurable experimental defaults. Remaining ticks and the fractional time carry forward. Headless callers continue to use the unrestricted batch API.
 
-Playback uses the total time from completed running intervals plus the time since the current interval began. It divides that total by the configured step and rounds down to find the latest complete tick. The controller passes all ticks due to `advanceSimulation` in one batch. The integer engine tick is authoritative, and the elapsed readout is the tick multiplied by the 100 ms step. The view updates in 0.1-second increments, with no interpolation between ticks.
+The controller keeps the final two adjacent snapshots and interpolates route progress. The controller samples the route geometry for position and heading. The browser redraws on every running frame, including frames without a new tick. Normal presentation tracks active playback time with a delay of up to one tick. A frame with outstanding ticks shows the latest completed pose, and arrival shows the exact terminal pose. Catch-up can add visible lag and skip intermediate display poses.
 
-At each command boundary the controller first processes all complete ticks due while running, then applies the command. Commands with equal timestamps are applied synchronously in received order. Pause followed by start at the same timestamp leaves playback running. The reverse order leaves it paused. Repeated start keeps the current running interval, repeated pause keeps the saved running time, and repeated reset restores the same ready state. The controller preserves the fractional remainder on pause, excludes the paused interval on resume, and clears the remainder on reset. Pending frames are cancelled when playback stops, and callbacks from an earlier run are ignored even if playback has restarted.
+Commands apply synchronously in received order, including when timestamps are equal. Pause records active time up to the command and freezes the last displayed pose and completed snapshot. Resume excludes paused time and schedules a frame to process retained ticks. Reset clears timing and interpolation history and restores the initial snapshot and pose. Repeated commands preserve these semantics.
 
-Identical initial conditions and timestamped commands produce identical results at the same ticks. Measuring the current running interval from its start means different frame partitions do not accumulate separate rounding errors. Browser timestamp resolution and JavaScript floating-point arithmetic across running intervals can affect events very close to a tick boundary. Node tests verify specific fractional boundaries and pauses using controlled timestamps.
+Background tabs can throttle or suspend animation frames while active playback time continues to accumulate according to the clock. Clock behaviour during device sleep varies by browser and platform. The soft processing budget applies to the synchronous tick loop and cannot interrupt an individual tick. [Timing and verification evidence](docs/v0.2A-acceptance.md#increment-5-playback-timing-and-presentation)
 
-Browsers may throttle or suspend animation frames in background tabs. On the next frame or command, playback catches up in a batch using all running time reported by the monotonic clock. A delayed frame can therefore jump ahead visually, including past arrival. Backgrounding the tab does not automatically pause playback. Clock behaviour during device sleep can vary by browser and platform.
-
-Catch-up runs synchronously and its cost grows with the number of active movement ticks due. The synthetic route has at most 600 moving ticks at the configured step. Longer routes or smaller steps can make a delayed frame or command expensive. Any future per-frame work limit would need to retain outstanding ticks and preserve the order of ticks and commands.
-
-## Synthetic Airport and Rendering
+## Original Synthetic Airport Regression
 
 The layout uses metres, with the origin at the runway's upper-left corner. Positive `x` points right and positive `y` points down. These dimensions and movement settings are illustrative implementation assumptions without aviation validation.
 
@@ -90,11 +86,11 @@ The layout uses metres, with the origin at the runway's upper-left corner. Posit
 
 The taxiway overlaps the runway and stand. The route starts at the stand centre `(480, 244)`, follows the taxiway centreline to `(480, 24)`, then turns along the runway to `(100, 24)`. The aircraft travels at a constant 10 m/s with a 100 ms simulation time step and changes direction at the junction without a turn radius.
 
-The scenario supplies the pavement geometry and the configuration passed to `createSimulation`. The renderer draws the snapshot's route using Canvas line and arc commands and places and rotates the aircraft using its stored position and heading. Drawing leaves the snapshot and simulation clock untouched.
+The original scenario supplies the pavement geometry and the configuration passed to `createSimulation`. The Canvas regression tests cover its route, pavement and aircraft orientation at the junction. The Increment 5 view draws the measured holding approach, including both arcs, and a line for the holding boundary. Both views use the same projection and aircraft glyph.
 
-The renderer fits the pavement bounds inside the canvas with at least 48 canvas pixels of padding at the configured canvas size. It takes the smaller ratio of available pixels to world extent across the two axes, giving one scale in pixels per metre. It centres the scaled bounds by applying separate horizontal and vertical offsets. Each screen coordinate is its world coordinate multiplied by the scale plus its axis offset. Both coordinate systems increase downwards on the vertical axis. The aircraft silhouette uses fixed canvas-pixel dimensions for visibility.
+The renderer fits the reference bounds inside the canvas with at least 48 canvas pixels of padding at the configured canvas size. It takes the smaller ratio of available pixels to world extent across the two axes, giving one scale in pixels per metre. It centres the scaled bounds by applying separate horizontal and vertical offsets. Each screen coordinate is its world coordinate multiplied by the scale plus its axis offset. Both coordinate systems increase downwards on the vertical axis. The aircraft silhouette uses fixed canvas-pixel dimensions for visibility.
 
-The Canvas tests use a stub to check drawing calls, including the projected positions of initial, moving and arrived snapshots. Use the browser procedures in the acceptance record to verify visual appearance, keyboard interaction and the fallback in the accessibility tree.
+The Canvas tests use a stub to check drawing calls, including the projected positions of initial, moving and arrived snapshots. Use the browser procedures for the checkout under review. [v0.2A manual browser checks](docs/v0.2A-acceptance.md#outstanding-browser-verification), [v0.1 browser procedures](docs/v0.1-acceptance.md#b1-airport-view-and-layout)
 
 ## Headless Simulation
 
@@ -137,7 +133,7 @@ The transitional waypoint fixture clamps progress to the route length, takes the
 | `brakingDecelerationMetresPerSecondSquared` | Positive magnitude of the rate of decrease above target speed | 0.75 m/s² |
 | `timeStepMs` | Fixed tick duration, optional and defaults to 100 ms | 100 ms |
 
-Initial and target speeds must be finite and non-negative. Both rate magnitudes and the tick duration must be finite and positive. Fractional milliseconds are accepted. The straight-route tests use 200 m to isolate acceleration and braking from endpoint handling. They also use 4 m/s as a fixed lower target in a braking experiment. The browser's transitional scenario sets both initial and target speed to 10 m/s.
+Initial and target speeds must be finite and non-negative. Both rate magnitudes and the tick duration must be finite and positive. Fractional milliseconds are accepted. The straight-route tests use 200 m to isolate acceleration and braking from endpoint handling. They also use 4 m/s as a fixed lower target in a braking experiment. The original v0.1 scenario sets both initial and target speed to 10 m/s.
 
 The browser-independent calculation uses `vNew = vCurrent + a × dt` and `distance = (vCurrent + 0.5 × a × dt) × dt`, where `dt` is the phase duration in seconds. The signed acceleration `a` is positive below target and negative above target. If the aircraft reaches the target within a tick, the engine integrates the speed change up to that point and adds `targetSpeed × remainingSeconds`. When the target is zero, the remainder contributes no displacement. If the speed already equals the target, displacement is speed times tick duration.
 

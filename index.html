@@ -12,9 +12,9 @@
       <header class="page-header">
         <div class="title">
           <h1>Airport Operations Simulator</h1>
-          <span class="version">v0.1</span>
+          <span class="version">v0.2A</span>
         </div>
-        <p>Synthetic airport scenario with one aircraft travelling from the stand to the runway.</p>
+        <p>Engineering demonstration of aircraft movement on the reference holding approach.</p>
       </header>
       <section class="playback" aria-label="Simulation playback">
         <div class="playback-bar">
@@ -38,19 +38,15 @@
             </div>
           </dl>
         </div>
-        <p id="playback-guide">Start or resume movement, pause to hold the current state, or reset to return to the stand and zero the clock.</p>
+        <p id="playback-guide">Pause freezes the display and clock. Resume processes any pending ticks. Reset returns the aircraft to the stand and clears pending ticks.</p>
       </section>
       <p id="render-status" role="status"></p>
       <figure class="airport-view" id="airport-view" hidden>
-        <div class="airport-map">
-          <canvas id="airport" width="960" height="480" role="img" aria-label="Synthetic airport showing an aircraft and its marked route from the stand via the taxiway to the runway."></canvas>
-          <div aria-hidden="true">
-            <span class="map-label runway-label">Runway</span>
-            <span class="map-label taxiway-label">Taxiway</span>
-            <span class="map-label stand-label">Aircraft stand</span>
-          </div>
-        </div>
-        <figcaption><span class="route-key" aria-hidden="true"></span>Aircraft route</figcaption>
+        <canvas id="airport" width="960" height="480" role="img" aria-label="Aircraft on the curved reference route from the stand to the holding boundary."></canvas>
+        <figcaption>
+          <span><span class="route-key" aria-hidden="true"></span>Aircraft route</span>
+          <span><span class="boundary-key" aria-hidden="true"></span>Holding boundary</span>
+        </figcaption>
       </figure>
     </main>
   </body>

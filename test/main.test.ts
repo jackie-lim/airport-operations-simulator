@@ -1,11 +1,11 @@
 // @vitest-environment node
 
 import { afterEach, expect, test, vi } from 'vitest';
-import { renderAirport } from '../src/rendering/airportRenderer';
-import { syntheticAirport } from '../src/scenarios/syntheticAirport';
+import { renderHoldingApproach } from '../src/rendering/airportRenderer';
+import { referenceHoldingApproach } from '../src/scenarios/holdingApproach';
 import { createSimulation } from '../src/simulation/engine';
 
-vi.mock('../src/rendering/airportRenderer', () => ({ renderAirport: vi.fn() }));
+vi.mock('../src/rendering/airportRenderer', () => ({ renderHoldingApproach: vi.fn() }));
 
 function createButton() {
   const button = new EventTarget();
@@ -86,25 +86,31 @@ test('keeps the airport figure hidden on Canvas failure while playback and reado
   expect(app.reset.getAttribute('aria-disabled')).toBe('false');
   app.frame(1_000);
   expect(app.elapsed.textContent).toBe('1.0 s');
-  expect(app.aircraft.textContent).toBe('En route');
+  expect(app.aircraft.textContent).toBe('Taxiing');
 
   app.now.mockReturnValue(1_100);
   app.start.click(); // aria-disabled activation must have no effect, even with a tick due.
   expect(app.elapsed.textContent).toBe('1.0 s');
   app.pause.click();
-  expect(app.elapsed.textContent).toBe('1.1 s');
-  expect(app.playback.textContent).toBe('Paused');
+  expect(app.elapsed.textContent).toBe('1.0 s');
+  expect(app.playback.textContent).toBe('Paused (ticks pending)');
   expect(app.start.textContent).toBe('Resume');
   expect(app.callbacks.size).toBe(0);
 
   app.now.mockReturnValue(3_000);
   app.start.click();
-  app.frame(61_900);
-  expect(app.elapsed.textContent).toBe('60.0 s');
-  expect(app.aircraft.textContent).toBe('Arrived');
-  app.frame(62_900);
-  expect(app.elapsed.textContent).toBe('61.0 s');
-  expect(app.aircraft.textContent).toBe('Arrived');
+  expect(app.playback.textContent).toBe('Catching up');
+  app.frame(130_500);
+  expect(app.elapsed.textContent).toBe('11.0 s');
+  expect(app.playback.textContent).toBe('Catching up');
+
+  for (let frame = 0; frame < 12; frame += 1) app.frame(130_500);
+  expect(app.elapsed.textContent).toBe('128.6 s');
+  expect(app.playback.textContent).toBe('Running');
+  expect(app.aircraft.textContent).toBe('Holding short');
+  app.frame(131_500);
+  expect(app.elapsed.textContent).toBe('129.6 s');
+  expect(app.aircraft.textContent).toBe('Holding short');
 
   app.reset.click();
   expect(app.start.textContent).toBe('Start');
@@ -113,7 +119,7 @@ test('keeps the airport figure hidden on Canvas failure while playback and reado
   expect(app.aircraft.textContent).toBe('At stand');
   expect(app.callbacks.size).toBe(0);
   expect(app.figure.hidden).toBe(true);
-  expect(renderAirport).not.toHaveBeenCalled();
+  expect(renderHoldingApproach).not.toHaveBeenCalled();
 });
 
 test('reveals the initially hidden airport figure and renders when Canvas 2D is available', async () => {
@@ -123,7 +129,18 @@ test('reveals the initially hidden airport figure and renders when Canvas 2D is 
   expect(app.canvas.getContext).toHaveBeenCalledExactlyOnceWith('2d');
   expect(app.figure.hidden).toBe(false);
   expect(app.message.textContent).toBe('');
-  expect(renderAirport).toHaveBeenCalledExactlyOnceWith(
-    context, syntheticAirport, createSimulation(syntheticAirport.simulation),
-  );
+  const { route, aircraft } = createSimulation(referenceHoldingApproach);
+  const { boundary } = referenceHoldingApproach.holding;
+  const initialPose = { position: aircraft.position, headingRadians: aircraft.headingRadians };
+  expect(renderHoldingApproach).toHaveBeenCalledExactlyOnceWith(context, route, boundary, initialPose);
+
+  app.start.click();
+  app.frame(100);
+  expect(app.elapsed.textContent).toBe('0.1 s');
+  expect(renderHoldingApproach).toHaveBeenLastCalledWith(context, route, boundary, initialPose);
+  app.frame(150);
+  expect(app.elapsed.textContent).toBe('0.1 s');
+  expect(renderHoldingApproach).toHaveBeenLastCalledWith(context, route, boundary, {
+    position: { x: 400, y: expect.closeTo(519.99875, 8) }, headingRadians: -Math.PI / 2,
+  });
 });

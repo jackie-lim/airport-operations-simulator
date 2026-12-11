@@ -1,6 +1,7 @@
 import type { AirportScenario, AirportSurface } from '../scenarios/syntheticAirport';
-import type { Point, SimulationState } from '../simulation/types';
-import { fitWorldToCanvas, worldToScreen } from './coordinates';
+import type { MeasuredRoute } from '../simulation/route';
+import type { AircraftPose, HoldingBoundary, Point, SimulationState } from '../simulation/types';
+import { fitWorldToCanvas, worldToScreen, type ScreenTransform } from './coordinates';
 
 export function renderAirport(
   context: CanvasRenderingContext2D,
@@ -75,29 +76,69 @@ export function renderAirport(
     strokePath(config.waypoints, '#14252c', 8);
     strokePath(config.waypoints, '#75e4fa', 4, [9, 6]);
   } else {
-    const start = worldToScreen(route.segments[0].start, transform);
-    context.beginPath();
-    context.moveTo(start.x, start.y);
-    for (const segment of route.segments) {
-      if (segment.kind === 'arc') {
-        const centre = worldToScreen(segment.centre, transform);
-        context.arc(centre.x, centre.y, segment.radiusMetres * transform.scale,
-          segment.startAngleRadians, segment.startAngleRadians + segment.sweepRadians, segment.sweepRadians < 0);
-      } else {
-        const end = worldToScreen(segment.end, transform);
-        context.lineTo(end.x, end.y);
-      }
-    }
-    context.strokeStyle = '#14252c';
-    context.lineWidth = 8;
-    context.setLineDash([]);
-    context.stroke();
-    context.strokeStyle = '#75e4fa';
-    context.lineWidth = 4;
-    context.setLineDash([9, 6]);
-    context.stroke();
+    strokeMeasuredRoute(context, transform, route);
   }
 
+  drawAircraft(context, transform, aircraft);
+  context.restore();
+}
+
+// The reference approach bends within the bounds of its origin, destination and boundary.
+export function renderHoldingApproach(
+  context: CanvasRenderingContext2D,
+  route: MeasuredRoute,
+  boundary: HoldingBoundary,
+  aircraft: AircraftPose,
+): void {
+  const { width, height } = context.canvas;
+  const transform = fitWorldToCanvas({
+    min: { x: route.origin.x, y: boundary.yMetres },
+    max: { x: route.destination.x, y: route.origin.y },
+  }, width, height, 48);
+  const boundaryStart = worldToScreen({ x: route.origin.x, y: boundary.yMetres }, transform);
+  const boundaryEnd = worldToScreen({ x: route.destination.x, y: boundary.yMetres }, transform);
+
+  context.save();
+  context.fillStyle = '#15352f';
+  context.fillRect(0, 0, width, height);
+  context.beginPath();
+  context.moveTo(boundaryStart.x, boundaryStart.y);
+  context.lineTo(boundaryEnd.x, boundaryEnd.y);
+  context.strokeStyle = '#f2c55c';
+  context.lineWidth = 2;
+  context.setLineDash([]);
+  context.stroke();
+
+  strokeMeasuredRoute(context, transform, route);
+  drawAircraft(context, transform, aircraft);
+  context.restore();
+}
+
+function strokeMeasuredRoute(context: CanvasRenderingContext2D, transform: ScreenTransform, route: MeasuredRoute) {
+  const start = worldToScreen(route.segments[0].start, transform);
+  context.beginPath();
+  context.moveTo(start.x, start.y);
+  for (const segment of route.segments) {
+    if (segment.kind === 'arc') {
+      const centre = worldToScreen(segment.centre, transform);
+      context.arc(centre.x, centre.y, segment.radiusMetres * transform.scale,
+        segment.startAngleRadians, segment.startAngleRadians + segment.sweepRadians, segment.sweepRadians < 0);
+    } else {
+      const end = worldToScreen(segment.end, transform);
+      context.lineTo(end.x, end.y);
+    }
+  }
+  context.strokeStyle = '#14252c';
+  context.lineWidth = 8;
+  context.setLineDash([]);
+  context.stroke();
+  context.strokeStyle = '#75e4fa';
+  context.lineWidth = 4;
+  context.setLineDash([9, 6]);
+  context.stroke();
+}
+
+function drawAircraft(context: CanvasRenderingContext2D, transform: ScreenTransform, aircraft: AircraftPose) {
   const position = worldToScreen(aircraft.position, transform);
   // The silhouette points along +x before rotation.
   context.translate(position.x, position.y);
@@ -125,5 +166,4 @@ export function renderAirport(
   context.lineWidth = 2;
   context.stroke();
   context.fill();
-  context.restore();
 }

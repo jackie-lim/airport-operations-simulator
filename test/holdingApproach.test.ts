@@ -319,7 +319,7 @@ test('rejects a holding configuration on the transitional waypoint path', () => 
 });
 
 test('keeps playback commands independent of the operational state and resets to the stand', () => {
-  const playback = createPlaybackController(reference);
+  const playback = createPlaybackController(reference, { processingNow: () => 0 });
   const initial = playback.snapshot;
   playback.dispatch('start', 50);
   expect(playback.snapshot).toBe(initial);
@@ -335,6 +335,7 @@ test('keeps playback commands independent of the operational state and resets to
   playback.dispatch('start', 5_000);
   expect(playback.snapshot).toBe(moving);
   playback.update(133_500);
+  while (playback.outstandingTicks > 0) playback.update(133_500);
   const holding = playback.snapshot;
   expect(holding.aircraft.operationalState).toBe('holding-short');
   playback.dispatch('pause', 133_500);
