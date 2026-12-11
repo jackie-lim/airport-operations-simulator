@@ -11,7 +11,7 @@ Airport Operations Simulator **v0.1.0** is an engineering preview of a synthetic
 
 The airport geometry, constant 10 m/s speed and instantaneous turn are illustrative assumptions without aviation validation. The preview models one aircraft and omits acceleration, braking and realistic turning.
 
-Milestone acceptance remains open. AC01–AC15 are recorded as satisfied, and AC16 clean-checkout verification is deferred until the development environment is set up on Lantern. [v0.1 acceptance record](docs/v0.1-acceptance.md)
+All v0.1.0 milestone criteria (AC01–AC16) are satisfied. The project owner completed C1 clean-checkout verification on Lantern on 11 December 2026. The separate real-browser Canvas fallback and assistive-technology checks remain pending. [v0.1 acceptance record](docs/v0.1-acceptance.md)
 
 ## Technology Stack
 
