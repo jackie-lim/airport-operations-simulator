@@ -14,7 +14,7 @@
           <h1>Airport Operations Simulator</h1>
           <span class="version">v0.2A</span>
         </div>
-        <p>Engineering demonstration of aircraft movement on the reference holding approach.</p>
+        <p>Aircraft taxi demonstration at a synthetic airport.</p>
       </header>
       <section class="playback" aria-label="Simulation playback">
         <div class="playback-bar">
@@ -34,19 +34,16 @@
             </div>
             <div>
               <dt>Aircraft</dt>
-              <dd><span id="aircraft-status" role="status">At stand</span></dd>
+              <dd><span id="aircraft-status" role="status">Ready to taxi</span></dd>
             </div>
           </dl>
         </div>
-        <p id="playback-guide">Pause freezes the display and clock. Resume processes any pending ticks. Reset returns the aircraft to the stand and clears pending ticks.</p>
+        <p id="playback-guide">Pause freezes the display and clock. Resume processes any pending ticks. Reset returns the aircraft to its starting position on L1 and clears pending ticks.</p>
       </section>
       <p id="render-status" role="status"></p>
       <figure class="airport-view" id="airport-view" hidden>
-        <canvas id="airport" width="960" height="480" role="img" aria-label="Aircraft on the curved reference route from the stand to the holding boundary."></canvas>
-        <figcaption>
-          <span><span class="route-key" aria-hidden="true"></span>Aircraft route</span>
-          <span><span class="boundary-key" aria-hidden="true"></span>Holding boundary</span>
-        </figcaption>
+        <canvas id="airport" width="960" height="320" role="img" aria-label="Aerodrome map showing one aircraft and its taxi route to holding point H5."></canvas>
+        <figcaption>Departure route · L1 → P2 → A → E5 → H5</figcaption>
       </figure>
     </main>
   </body>

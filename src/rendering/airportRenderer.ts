@@ -2,6 +2,9 @@ import type { AirportScenario, AirportSurface } from '../scenarios/syntheticAirp
 import type { MeasuredRoute } from '../simulation/route';
 import type { AircraftPose, HoldingBoundary, Point, SimulationState } from '../simulation/types';
 import { fitWorldToCanvas, worldToScreen, type ScreenTransform } from './coordinates';
+import { traceMeasuredRoute } from './measuredRoutePath';
+
+export { getRepresentativeAirportBounds, renderRepresentativeAirport } from './representativeAirportRenderer';
 
 export function renderAirport(
   context: CanvasRenderingContext2D,
@@ -115,19 +118,7 @@ export function renderHoldingApproach(
 }
 
 function strokeMeasuredRoute(context: CanvasRenderingContext2D, transform: ScreenTransform, route: MeasuredRoute) {
-  const start = worldToScreen(route.segments[0].start, transform);
-  context.beginPath();
-  context.moveTo(start.x, start.y);
-  for (const segment of route.segments) {
-    if (segment.kind === 'arc') {
-      const centre = worldToScreen(segment.centre, transform);
-      context.arc(centre.x, centre.y, segment.radiusMetres * transform.scale,
-        segment.startAngleRadians, segment.startAngleRadians + segment.sweepRadians, segment.sweepRadians < 0);
-    } else {
-      const end = worldToScreen(segment.end, transform);
-      context.lineTo(end.x, end.y);
-    }
-  }
+  traceMeasuredRoute(context, transform, route);
   context.strokeStyle = '#14252c';
   context.lineWidth = 8;
   context.setLineDash([]);

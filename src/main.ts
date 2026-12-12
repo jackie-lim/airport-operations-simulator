@@ -1,7 +1,10 @@
 import { createAnimationLoop } from './playback/animationLoop';
 import { createPlaybackController, type PlaybackCommand } from './playback/controller';
-import { renderHoldingApproach } from './rendering/airportRenderer';
-import { referenceHoldingApproach } from './scenarios/holdingApproach';
+import { aerodromePresentation } from './rendering/airportPresentation';
+import { getRepresentativeAirportBounds, renderRepresentativeAirport } from './rendering/airportRenderer';
+import { fitWorldToCanvas } from './rendering/coordinates';
+import { representativeAirport } from './scenarios/representativeAirport';
+import { representativeDeparture } from './scenarios/representativeDeparture';
 import { getElapsedTimeMs } from './simulation/engine';
 import type { AircraftOperationalState } from './simulation/types';
 
@@ -23,7 +26,10 @@ if (context === null && renderStatus !== null) {
   renderStatus.textContent = 'The airport view requires Canvas 2D. Playback controls and readouts are still available.';
 }
 
-const playback = createPlaybackController(referenceHoldingApproach);
+const playback = createPlaybackController(representativeDeparture);
+const transform = context === null ? null : fitWorldToCanvas(
+  getRepresentativeAirportBounds(representativeAirport), context.canvas.width, context.canvas.height, 32,
+);
 const statusLabels = { ready: 'Ready', running: 'Running', paused: 'Paused' };
 const aircraftLabels: Record<AircraftOperationalState, string> = {
   'at-stand': 'At stand',
@@ -47,8 +53,16 @@ function setControlAvailability(button: HTMLButtonElement | null, available: boo
 
 function present() {
   const { snapshot, status, presentation, catchingUp, outstandingTicks } = playback;
-  if (context !== null) {
-    renderHoldingApproach(context, snapshot.route, referenceHoldingApproach.holding.boundary, presentation.aircraft);
+  if (context !== null && transform !== null) {
+    renderRepresentativeAirport(context, {
+      airport: representativeAirport,
+      route: snapshot.route,
+      aircraft: presentation.aircraft,
+      aircraftDimensions: representativeAirport.aircraftDimensions,
+      aircraftLabel: snapshot.aircraft.id,
+      transform,
+      style: aerodromePresentation,
+    });
   }
   setText(elapsedTime, `${(getElapsedTimeMs(snapshot) / 1_000).toFixed(1)} s`);
   setText(playbackStatus, catchingUp ? 'Catching up'

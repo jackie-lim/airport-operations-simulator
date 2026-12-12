@@ -13,7 +13,7 @@ The airport geometry, constant 10 m/s speed and instantaneous turn are illustrat
 
 All sixteen v0.1 milestone acceptance criteria (AC01–AC16) are satisfied. The project owner completed C1 clean-checkout verification of tag `v0.1.0` on Lantern on 11 December 2026. The separate real-browser Canvas fallback (B3) and assistive-technology checks remain pending. [v0.1 acceptance record](docs/v0.1-acceptance.md)
 
-The in-development v0.2A feature branch implements aircraft movement through Increment 5. Its local browser view demonstrates the reference holding approach, including route-aware interpolation and bounded catch-up. The engine models progressive braking, continuous footprint clearance and the At stand → Taxiing → Holding short lifecycle. The original constant-speed scenario remains a regression reference. [v0.2A acceptance record](docs/v0.2A-acceptance.md)
+The in-development v0.2A feature branch includes the Increment 6 Stage 3 Aerodrome map. Its local browser view shows a single aircraft taxiing across the representative B-R3 airport to holding point H5. The engine models progressive braking and continuous holding clearance. The original constant-speed and reference holding approaches remain regression fixtures. [v0.2A acceptance record](docs/v0.2A-acceptance.md)
 
 ## Technology Stack
 
@@ -36,17 +36,17 @@ npm run check
 npm run dev
 ```
 
-Open the URL printed by Vite. The simulator opens **Ready** at `0.0 s` with the aircraft **At stand**. The dashed cyan line shows the curved reference route, and the amber line marks the holding boundary.
+Open the URL printed by Vite. The simulator opens **Ready** at `0.0 s` with the aircraft **Ready to taxi** on L1. The blue line shows the active route through P2, A and E5 to H5.
 
 | Control | Effect |
 | --- | --- |
 | **Start** / **Resume** | Accumulate active playback time and process due ticks in animation frames, including any ticks retained from before the pause. |
 | **Pause** | Freeze the completed-tick clock and displayed aircraft pose. Preserve due ticks and fractional active time. |
-| **Reset** | Stop playback, return the aircraft to its stand, reset the clock and clear pending ticks. |
+| **Reset** | Stop playback, return the aircraft to its starting position on L1, reset the clock and clear pending ticks. |
 
-Use Tab or Shift+Tab to move between controls, and Enter or Space to activate one. Controls unavailable in the current state stay in the tab order and ignore activation. At simulation time `128.6 s` the readout changes to **Holding short** and the aircraft remains at the terminal pose. The clock continues until paused or reset. **Catching up** indicates outstanding ticks during playback. Pausing with ticks pending shows **Paused (ticks pending)**.
+Use Tab or Shift+Tab to move between controls, and Enter or Space to activate one. Controls unavailable in the current state stay in the tab order and ignore activation. At simulation time `240.1 s` the readout changes to **Holding short** and the aircraft remains stationary at H5. The clock continues until paused or reset. **Catching up** indicates outstanding ticks during playback. Pausing with ticks pending shows **Paused (ticks pending)**.
 
-If the browser cannot create a Canvas 2D context, the page displays a fallback message in place of the airport view and route legend. Playback controls and readouts remain available.
+If the browser cannot create a Canvas 2D context, the page displays a fallback message in place of the airport view. Playback controls and readouts remain available.
 
 ## Development Commands
 
@@ -74,6 +74,10 @@ Commands apply synchronously in received order, including when timestamps are eq
 
 Background tabs can throttle or suspend animation frames while active playback time continues to accumulate according to the clock. Clock behaviour during device sleep varies by browser and platform. The soft processing budget applies to the synchronous tick loop and cannot interrupt an individual tick. [Timing and verification evidence](docs/v0.2A-acceptance.md#increment-5-playback-timing-and-presentation)
 
+## Representative Airport Rendering
+
+The shared Canvas renderer consumes the B-R3 airport model, the measured route and the controller's interpolated pose. It fits the complete airport using a single scale in pixels per metre and centres the result in the canvas. Pavement holes, the three route arcs and the aircraft's 37.57 m × 35.80 m filled silhouette use the same projection. The aircraft label and route stroke use canvas-pixel sizes for legibility. Aerodrome colours, type and strokes are defined separately from the airport and simulation. [Stage 3 verification](docs/v0.2A-acceptance.md#increment-6--stage-3-shared-world-scaled-map-rendering)
+
 ## Original Synthetic Airport Regression
 
 The layout uses metres, with the origin at the runway's upper-left corner. Positive `x` points right and positive `y` points down. These dimensions and movement settings are illustrative implementation assumptions without aviation validation.
@@ -86,11 +90,9 @@ The layout uses metres, with the origin at the runway's upper-left corner. Posit
 
 The taxiway overlaps the runway and stand. The route starts at the stand centre `(480, 244)`, follows the taxiway centreline to `(480, 24)`, then turns along the runway to `(100, 24)`. The aircraft travels at a constant 10 m/s with a 100 ms simulation time step and changes direction at the junction without a turn radius.
 
-The original scenario supplies the pavement geometry and the configuration passed to `createSimulation`. The Canvas regression tests cover its route, pavement and aircraft orientation at the junction. The Increment 5 view draws the measured holding approach, including both arcs, and a line for the holding boundary. Both views use the same projection and aircraft glyph.
+The original scenario supplies the pavement geometry and the configuration passed to `createSimulation`. The Canvas regression tests cover its route, pavement and aircraft orientation at the junction. The retained Increment 5 renderer draws the measured reference approach, both arcs and a holding boundary line. These legacy renderers use the uniform coordinate transform with a fixed-size aircraft glyph.
 
-The renderer fits the reference bounds inside the canvas with at least 48 canvas pixels of padding at the configured canvas size. It takes the smaller ratio of available pixels to world extent across the two axes, giving one scale in pixels per metre. It centres the scaled bounds by applying separate horizontal and vertical offsets. Each screen coordinate is its world coordinate multiplied by the scale plus its axis offset. Both coordinate systems increase downwards on the vertical axis. The aircraft silhouette uses fixed canvas-pixel dimensions for visibility.
-
-The Canvas tests use a stub to check drawing calls, including the projected positions of initial, moving and arrived snapshots. Use the browser procedures for the checkout under review. [v0.2A manual browser checks](docs/v0.2A-acceptance.md#outstanding-browser-verification), [v0.1 browser procedures](docs/v0.1-acceptance.md#b1-airport-view-and-layout)
+The Canvas tests use a stub to check drawing calls, including the projected positions of initial, moving and arrived snapshots. Use the browser procedures for the checkout under review. [v0.2A Stage 3 browser checklist](docs/v0.2A-acceptance.md#stage-3-manual-browser-checklist), [v0.1 browser procedures](docs/v0.1-acceptance.md#b1-airport-view-and-layout)
 
 ## Headless Simulation
 
